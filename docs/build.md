@@ -62,4 +62,17 @@ $env:QT_QPA_PLATFORM = 'offscreen'
 & $python -B -m unittest discover -s desktop/Тесты/frontend -v
 ```
 
-Интеграционный тест, который запускает backend как дочерний процесс, ожидает отдельную папку с EXE и Qt runtime. Подготовку папки можно посмотреть в `desktop/Тесты/Run-Tests.ps1`.
+Для полного прогона сначала подготовь три процесса из сборки backend. Кроме основного EXE нужны тестовые процессы частного IPC и диагностических ламп.
+
+```powershell
+$helpers = 'desktop/Сборка/ipc-test-backend'
+New-Item -ItemType Directory -Force "$helpers/sqldrivers" | Out-Null
+foreach ($file in 'Corsa_Backend.exe', 'frontend_ipc_test.exe', 'ipc_status_test.exe') {
+    Copy-Item "desktop/Сборка/native/$file" $helpers
+}
+& "$qt/bin/windeployqt.exe" --release --compiler-runtime --no-translations --no-plugins `
+    --dir $helpers "$helpers/Corsa_Backend.exe"
+Copy-Item "$qt/plugins/sqldrivers/qsqlite.dll" "$helpers/sqldrivers/qsqlite.dll"
+```
+
+После этого запусти команду Python выше. При использовании временных дисков держи их подключёнными до завершения CTest, потому что часть тестов читает данные по пути исходников.

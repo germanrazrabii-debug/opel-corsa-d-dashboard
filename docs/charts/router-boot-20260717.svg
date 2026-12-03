@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="270" viewBox="0 0 780 270" role="img" aria-labelledby="title description">
+  <title id="title">Запуск автомобильной точки доступа</title>
+  <desc id="description">Среднее время от перезапуска до первого маяка за три попытки, до изменений 17,226 секунды, после 11,440.</desc>
+  <rect x="1" y="1" width="778" height="268" rx="14" fill="#f3f7fa" stroke="#c2d0dc"/>
+  <g fill="#18324a" font-family="system-ui, sans-serif">
+    <text x="28" y="40" font-size="24" font-weight="700">Запуск автомобильной точки доступа</text>
+    <text x="28" y="68" font-size="15">Среднее время до первого Wi-Fi-маяка, три попытки</text>
+    <text x="28" y="122" font-size="16">До изменений</text>
+    <text x="28" y="178" font-size="16">После настройки</text>
+  </g>
+  <g stroke="#c2d0dc">
+    <path d="M183 88V210M313 88V210M443 88V210M573 88V210M703 88V210"/>
+    <path d="M183 210H703"/>
+  </g>
+  <rect x="183" y="100" width="447.88" height="31" rx="4" fill="#285884"/>
+  <rect x="183" y="156" width="297.44" height="31" rx="4" fill="#23766b"/>
+  <g fill="#18324a" font-family="system-ui, sans-serif" font-size="15">
+    <text x="642" y="122" font-weight="700">17,226 с</text>
+    <text x="493" y="178" font-weight="700">11,440 с</text>
+    <g text-anchor="middle">
+      <text x="183" y="234">0</text>
+      <text x="313" y="234">5</text>
+      <text x="443" y="234">10</text>
+      <text x="573" y="234">15</text>
+      <text x="703" y="234">20 с</text>
+    </g>
+    <text x="28" y="255" font-size="13">17 июля 2026 года · TL-WR741ND v4</text>
+  </g>
+</svg>

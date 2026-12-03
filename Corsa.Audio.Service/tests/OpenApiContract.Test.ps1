@@ -22,7 +22,7 @@ foreach ($forbidden in @('/worker/restart:', '/service/restart:', '/adapter/rese
     if ($spec.Contains($forbidden, [StringComparison]::Ordinal)) { throw "OpenAPI advertises non-functional path $forbidden" }
 }
 
-foreach ($required in @('health.status', 'most recent State payload', 'WebSocket', 'CommandResult', 'Mad dog')) {
+foreach ($required in @('health.status', 'поле worker содержит последнее сообщение State', 'WebSocket', 'CommandResult', 'Mad dog')) {
     if ($spec -notmatch [regex]::Escape($required)) { throw "OpenAPI is missing accuracy marker: $required" }
 }
 

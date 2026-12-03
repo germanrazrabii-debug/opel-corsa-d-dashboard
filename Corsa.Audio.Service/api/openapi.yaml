@@ -1,12 +1,11 @@
 openapi: 3.0.3
 info:
-  title: Corsa Audio Service API
+  title: API аудиосервиса Corsa
   version: v1-p12
   description: |
-    Unauthenticated API for a trusted automotive LAN. health.status == ready
-    proves only that the HTTP process answers; it does not prove the Bluetooth
-    or audio tract. The current worker advertises and reports the endpoint name
-    Mad dog. Commands are asynchronous and kept in memory.
+    API без авторизации для локальной автомобильной сети. health.status == ready
+    показывает доступность HTTP. Bluetooth и звук проверяются отдельно.
+    Приёмник объявляет имя Mad dog. Команды выполняются асинхронно и хранятся в памяти.
 servers:
   - url: http://{host}:1001/api/v1
     variables:
@@ -15,58 +14,58 @@ servers:
 paths:
   /health:
     get:
-      summary: HTTP process liveness
+      summary: Доступность HTTP
       responses:
         '200':
-          description: API process is ready
+          description: Процесс API отвечает
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
   /status:
     get:
-      summary: Current service projection
-      description: Worker is the most recent State payload, not a merged worker model.
+      summary: Текущее состояние службы
+      description: Поле worker содержит последнее сообщение State.
       responses:
         '200':
-          description: Service projection
+          description: Состояние службы
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Status'
   /capabilities:
     get:
-      summary: Reported runtime capabilities
+      summary: Возможности службы и worker
       responses:
         '200':
-          description: Capability projection
+          description: Текущие возможности
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Capabilities'
   /radio:
     get:
-      summary: Pinned adapter projection
+      summary: Состояние адаптера
       responses:
         '200':
-          description: Adapter state
+          description: Состояние и идентификатор адаптера
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Radio'
   /discoverability:
     get:
-      summary: Discoverability capability state
+      summary: Доступность режима обнаружения
       responses:
         '200':
-          description: Capability state
+          description: Состояние возможности
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Availability'
     post:
-      summary: Keep the worker discoverable
-      description: p12 always enables discoverability; enabled=false is not honored.
+      summary: Оставить приёмник видимым
+      description: Профиль p12 всегда остаётся видимым.
       requestBody:
         required: false
         content:
@@ -81,24 +80,24 @@ paths:
         '202':
           $ref: '#/components/responses/CommandAccepted'
         '503':
-          description: Worker has not reported discoverability support
+          description: Worker пока не сообщил о поддержке режима обнаружения
   /pairing:
     get:
-      summary: Pairing capability state
+      summary: Доступность сопряжения
       responses:
         '200':
-          description: Capability state
+          description: Состояние возможности
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Availability'
   /devices:
     get:
-      summary: Device API placeholder
-      description: Currently returns an empty array; persistent devices.json is not exposed.
+      summary: Список устройств в API
+      description: Возвращает пустой массив. Записи devices.json по API не передаются.
       responses:
         '200':
-          description: Empty device projection
+          description: Пустой список устройств
           content:
             application/json:
               schema:
@@ -114,7 +113,7 @@ paths:
                     items: {}
   /devices/connect:
     post:
-      summary: Connect A2DP to an address
+      summary: Подключить A2DP к указанному адресу
       requestBody:
         $ref: '#/components/requestBodies/Address'
       responses:
@@ -122,13 +121,13 @@ paths:
           $ref: '#/components/responses/CommandAccepted'
   /devices/disconnect:
     post:
-      summary: Disconnect A2DP
+      summary: Отключить A2DP
       responses:
         '202':
           $ref: '#/components/responses/CommandAccepted'
   /devices/reconnect:
     post:
-      summary: Reconnect A2DP to an address
+      summary: Переподключить A2DP к указанному адресу
       requestBody:
         $ref: '#/components/requestBodies/Address'
       responses:
@@ -136,19 +135,19 @@ paths:
           $ref: '#/components/responses/CommandAccepted'
   /policy:
     get:
-      summary: Static source-policy projection
-      description: Does not currently expose the live active source.
+      summary: Настройки политики источника
+      description: Активный источник в ответе отсутствует.
       responses:
         '200':
-          description: Policy projection
+          description: Параметры политики
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Policy'
   /policy/owner:
     post:
-      summary: Configure the worker's in-memory Owner address
-      description: Does not mutate the persistent device registry.
+      summary: Установить адрес Owner в памяти worker
+      description: Постоянный реестр устройств сохраняется в прежнем виде.
       requestBody:
         $ref: '#/components/requestBodies/Address'
       responses:
@@ -156,10 +155,10 @@ paths:
           $ref: '#/components/responses/CommandAccepted'
   /recovery:
     get:
-      summary: Persisted recovery projection
+      summary: Сохранённые данные для восстановления
       responses:
         '200':
-          description: Recovery state
+          description: Состояние восстановления
           content:
             application/json:
               schema:
@@ -167,11 +166,11 @@ paths:
                 additionalProperties: true
   /config:
     get:
-      summary: Limited configuration projection
-      description: Read-only; this is not the complete configuration file.
+      summary: Часть текущих настроек
+      description: Возвращает только перечисленные поля.
       responses:
         '200':
-          description: Volumes and artwork limit
+          description: Громкости и предел размера обложки
           content:
             application/json:
               schema:
@@ -179,10 +178,10 @@ paths:
                 additionalProperties: true
   /output:
     get:
-      summary: Pinned output endpoint
+      summary: Выбранный аудиовыход
       responses:
         '200':
-          description: Configured Realtek endpoint
+          description: Выбранный выход Realtek
           content:
             application/json:
               schema:
@@ -190,10 +189,10 @@ paths:
                 additionalProperties: true
   /metadata:
     get:
-      summary: Current media snapshot
+      summary: Текущий снимок медиа
       responses:
         '200':
-          description: Media state and capabilities
+          description: Состояние и возможности медиа
           content:
             application/json:
               schema:
@@ -201,19 +200,19 @@ paths:
                 additionalProperties: true
   /artwork:
     get:
-      summary: Current artwork
-      description: p12 reports artwork unsupported.
+      summary: Текущая обложка
+      description: Профиль p12 сообщает об отсутствии поддержки обложек.
       responses:
         '404':
-          description: Unsupported or unavailable
+          description: Обложка недоступна
   /volumes/source:
     get:
-      summary: AVRCP source volume
+      summary: Громкость источника AVRCP
       responses:
         '200':
           $ref: '#/components/responses/Volume'
     post:
-      summary: Set AVRCP source volume
+      summary: Установить громкость источника AVRCP
       requestBody:
         $ref: '#/components/requestBodies/Volume'
       responses:
@@ -221,12 +220,12 @@ paths:
           $ref: '#/components/responses/CommandAccepted'
   /volumes/output:
     get:
-      summary: PortAudio output volume
+      summary: Громкость выхода PortAudio
       responses:
         '200':
           $ref: '#/components/responses/Volume'
     post:
-      summary: Set PortAudio output volume
+      summary: Установить громкость выхода PortAudio
       requestBody:
         $ref: '#/components/requestBodies/Volume'
       responses:
@@ -241,8 +240,8 @@ paths:
           type: string
           enum: [play, pause, stop, next, previous, toggle, seek]
     post:
-      summary: Send an AVRCP playback command
-      description: toggle and seek are accepted but complete Unsupported in p12.
+      summary: Отправить команду воспроизведения AVRCP
+      description: В p12 команды toggle и seek завершаются со статусом Unsupported.
       responses:
         '202':
           $ref: '#/components/responses/CommandAccepted'
@@ -250,7 +249,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/PressPhase'
     post:
-      summary: Press or release fast-forward
+      summary: Начать или остановить перемотку вперёд
       responses:
         '202':
           $ref: '#/components/responses/CommandAccepted'
@@ -258,7 +257,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/PressPhase'
     post:
-      summary: Press or release rewind
+      summary: Начать или остановить перемотку назад
       responses:
         '202':
           $ref: '#/components/responses/CommandAccepted'
@@ -271,23 +270,23 @@ paths:
           type: string
           format: uuid
     get:
-      summary: Read an in-memory command result
+      summary: Прочитать состояние команды из памяти
       responses:
         '200':
-          description: Accepted or terminal command state
+          description: Промежуточный или итоговый статус команды
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/CommandResult'
         '404':
-          description: Unknown command or service restarted
+          description: Команда отсутствует, в том числе после перезапуска службы
   /diagnostics:
     get:
-      summary: JSON diagnostics projection
-      description: Returns state and log names, not a downloadable archive.
+      summary: Диагностика в JSON
+      description: Возвращает состояние и имена журналов.
       responses:
         '200':
-          description: Diagnostics JSON
+          description: Диагностический JSON
           content:
             application/json:
               schema:
@@ -295,11 +294,11 @@ paths:
                 additionalProperties: true
   /logs:
     get:
-      summary: Retained JSONL file inventory
-      description: Returns file names, not log contents.
+      summary: Список сохранённых журналов JSONL
+      description: Возвращает имена файлов.
       responses:
         '200':
-          description: Log inventory
+          description: Список журналов
           content:
             application/json:
               schema:
@@ -307,14 +306,14 @@ paths:
                 additionalProperties: true
   /events:
     get:
-      summary: WebSocket live event stream
-      description: Upgrade to WebSocket; there is no replay or resume protocol.
+      summary: Поток событий WebSocket
+      description: Переключает соединение на WebSocket. Повтор старых событий не предусмотрен.
       x-protocol: websocket
       responses:
         '101':
-          description: Switching Protocols; messages use the Event schema
+          description: Протокол переключён, сообщения соответствуют схеме Event
         '400':
-          description: WebSocket upgrade required
+          description: Требуется переключение на WebSocket
 components:
   parameters:
     PressPhase:
@@ -350,13 +349,13 @@ components:
                 maximum: 100
   responses:
     CommandAccepted:
-      description: Command accepted; poll its commandId
+      description: Команда принята. Дальше запрашивай статус по commandId
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/CommandResult'
     Volume:
-      description: Volume projection
+      description: Текущее значение громкости
       content:
         application/json:
           schema:

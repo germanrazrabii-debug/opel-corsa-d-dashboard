@@ -5,4 +5,5 @@
 ```powershell
 python -m pip install -r desktop/Исходники/frontend/requirements.txt
 python examples/render_dashboard.py dashboard-demo.png
+python examples/render_dashboard.py dashboard-high.png --speed 112 --rpm 6500
 ```
