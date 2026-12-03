@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="270" viewBox="0 0 780 270" role="img" aria-labelledby="title description">
+  <title id="title">Нагрузка приложения на стенде</title>
+  <desc id="description">Среднее число занятых логических ядер за 49,27 секунды. Интерфейс — 1,22, backend — 0,025. Автомобильный CAN отключён.</desc>
+  <rect x="1" y="1" width="778" height="268" rx="14" fill="#f3f7fa" stroke="#c2d0dc"/>
+  <g fill="#18324a" font-family="system-ui, sans-serif">
+    <text x="28" y="40" font-size="24" font-weight="700">Нагрузка приложения на стенде</text>
+    <text x="28" y="68" font-size="15">Средняя загрузка в логических ядрах за 49,27 секунды</text>
+    <text x="28" y="122" font-size="16">Интерфейс</text>
+    <text x="28" y="178" font-size="16">Backend</text>
+  </g>
+  <g stroke="#c2d0dc">
+    <path d="M170 88V210M340 88V210M510 88V210M680 88V210"/>
+    <path d="M170 210H680"/>
+  </g>
+  <rect x="170" y="100" width="414.5" height="31" rx="4" fill="#285884"/>
+  <rect x="170" y="156" width="8.6" height="31" rx="2" fill="#23766b"/>
+  <g fill="#18324a" font-family="system-ui, sans-serif" font-size="15">
+    <text x="597" y="122" font-weight="700">1,22</text>
+    <text x="189" y="178" font-weight="700">0,025</text>
+    <g text-anchor="middle">
+      <text x="170" y="234">0</text>
+      <text x="340" y="234">0,5</text>
+      <text x="510" y="234">1,0</text>
+      <text x="680" y="234">1,5</text>
+    </g>
+    <text x="28" y="255" font-size="13">8 ноября 2026 года · автомобильный CAN отключён</text>
+  </g>
+</svg>

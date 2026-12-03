@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="292" viewBox="0 0 780 292" role="img" aria-labelledby="title description">
+  <title id="title">Поток кадров ранней CAN/TCP-версии</title>
+  <desc id="description">Два окна, примерно 1019 кадров в секунду каждое. Большая часть кадров относится к HS-CAN.</desc>
+  <rect x="1" y="1" width="778" height="290" rx="14" fill="#f3f7fa" stroke="#c2d0dc"/>
+  <g fill="#18324a" font-family="system-ui, sans-serif">
+    <text x="28" y="40" font-size="24" font-weight="700">CAN по Wi-Fi/TCP · двигатель запущен</text>
+    <text x="28" y="68" font-size="15">Кадров в секунду в двух последовательных окнах</text>
+    <text x="30" y="122" font-size="16">Окно 1</text>
+    <text x="30" y="178" font-size="16">Окно 2</text>
+  </g>
+  <g stroke="#c2d0dc">
+    <path d="M124 92V205M239 92V205M354 92V205M469 92V205M584 92V205"/>
+    <path d="M124 205H630"/>
+  </g>
+  <g fill="#285884">
+    <rect x="124" y="101" width="447.1" height="29"/>
+    <rect x="124" y="157" width="447.1" height="29"/>
+    <rect x="29" y="244" width="14" height="14" rx="2"/>
+  </g>
+  <g fill="#23766b">
+    <rect x="571.1" y="101" width="21.5" height="29"/>
+    <rect x="571.1" y="157" width="21.5" height="29"/>
+    <rect x="162" y="244" width="14" height="14" rx="2"/>
+  </g>
+  <g fill="#18324a" font-family="system-ui, sans-serif" font-size="15">
+    <text x="607" y="122" font-weight="700">1 019</text>
+    <text x="607" y="178" font-weight="700">1 019</text>
+    <g text-anchor="middle">
+      <text x="124" y="229">0</text>
+      <text x="239" y="229">250</text>
+      <text x="354" y="229">500</text>
+      <text x="469" y="229">750</text>
+      <text x="584" y="229">1 000</text>
+    </g>
+    <text x="50" y="256">HS-CAN</text>
+    <text x="183" y="256">MS-CAN</text>
+    <text x="28" y="277" font-size="13">1 августа 2026 года · ранняя версия проекта</text>
+  </g>
+</svg>

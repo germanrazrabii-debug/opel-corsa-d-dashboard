@@ -1,0 +1,218 @@
+{
+  "red": [
+    {
+      "id": "W01",
+      "net": "GND",
+      "from": "E18",
+      "to": "D13"
+    },
+    {
+      "id": "W02",
+      "net": "GND",
+      "from": "D13",
+      "to": "E12"
+    },
+    {
+      "id": "W03",
+      "net": "GND",
+      "from": "D13",
+      "to": "C10"
+    },
+    {
+      "id": "W04",
+      "net": "GND",
+      "from": "C10",
+      "to": "C9"
+    },
+    {
+      "id": "W05",
+      "net": "GND",
+      "from": "E12",
+      "to": "K12"
+    },
+    {
+      "id": "W06",
+      "net": "GND",
+      "from": "K12",
+      "to": "M14"
+    },
+    {
+      "id": "W07",
+      "net": "GND",
+      "from": "K12",
+      "to": "N11"
+    },
+    {
+      "id": "W08",
+      "net": "GND",
+      "from": "E18",
+      "to": "K18"
+    },
+    {
+      "id": "W09",
+      "net": "GND",
+      "from": "C9",
+      "to": "A1"
+    },
+    {
+      "id": "W10",
+      "net": "+5V",
+      "from": "E16",
+      "to": "E15"
+    },
+    {
+      "id": "W11",
+      "net": "+5V",
+      "from": "E15",
+      "to": "E13"
+    },
+    {
+      "id": "W12",
+      "net": "+5V",
+      "from": "E13",
+      "to": "C13"
+    },
+    {
+      "id": "W13",
+      "net": "+5V",
+      "from": "C13",
+      "to": "C1"
+    },
+    {
+      "id": "W14",
+      "net": "+5V",
+      "from": "C1",
+      "to": "I5"
+    },
+    {
+      "id": "W15",
+      "net": "+5V",
+      "from": "I5",
+      "to": "N9"
+    },
+    {
+      "id": "W16",
+      "net": "VBAT",
+      "from": "K14",
+      "to": "L14"
+    },
+    {
+      "id": "W17",
+      "net": "VBAT",
+      "from": "L14",
+      "to": "L11"
+    },
+    {
+      "id": "W18",
+      "net": "VBAT",
+      "from": "L11",
+      "to": "E1"
+    },
+    {
+      "id": "W19",
+      "net": "3V3",
+      "from": "A17",
+      "to": "M1"
+    },
+    {
+      "id": "W20",
+      "net": "SWCAN",
+      "from": "K16",
+      "to": "N13"
+    },
+    {
+      "id": "W21",
+      "net": "SWCAN",
+      "from": "K16",
+      "to": "G1"
+    },
+    {
+      "id": "W22",
+      "net": "RX",
+      "from": "E14",
+      "to": "A13"
+    },
+    {
+      "id": "W23",
+      "net": "RX",
+      "from": "E14",
+      "to": "I1"
+    },
+    {
+      "id": "W24",
+      "net": "TX",
+      "from": "A3",
+      "to": "K1"
+    },
+    {
+      "id": "W25",
+      "net": "BASE",
+      "from": "E3",
+      "to": "C5"
+    },
+    {
+      "id": "W26",
+      "net": "BASE",
+      "from": "C5",
+      "to": "B10"
+    },
+    {
+      "id": "W27",
+      "net": "TXD",
+      "from": "E17",
+      "to": "A10"
+    },
+    {
+      "id": "W28",
+      "net": "TXD",
+      "from": "A10",
+      "to": "E5"
+    },
+    {
+      "id": "W29",
+      "net": "RSL",
+      "from": "K13",
+      "to": "N5"
+    },
+    {
+      "id": "W30",
+      "net": "LOAD",
+      "from": "K15",
+      "to": "N18"
+    }
+  ],
+  "white": [
+    {
+      "black": "A1",
+      "red": "C1",
+      "check": "GND ↔ +5 В"
+    },
+    {
+      "black": "A1",
+      "red": "E1",
+      "check": "GND ↔ VBAT"
+    },
+    {
+      "black": "A1",
+      "red": "M1",
+      "check": "GND ↔ 3V3"
+    },
+    {
+      "black": "C1",
+      "red": "E1",
+      "check": "+5 В ↔ VBAT"
+    },
+    {
+      "black": "C1",
+      "red": "M1",
+      "check": "+5 В ↔ 3V3"
+    },
+    {
+      "black": "E1",
+      "red": "M1",
+      "check": "VBAT ↔ 3V3"
+    }
+  ],
+  "unpowered_only": true,
+  "no_hardware_pass_claim": true
+}

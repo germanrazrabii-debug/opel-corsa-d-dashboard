@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="620" viewBox="0 0 1360 620" role="img" aria-labelledby="title summary">
+  <title id="title">Общая схема</title>
+  <desc id="summary">От трёх шин до экрана. Две платы ESP32 передают данные трёх шин на ноутбук, ноутбук выводит приборы на экран.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#405972"/></marker></defs>
+  <rect x="1" y="1" width="1358" height="618" rx="18" fill="#f3f7fa" stroke="#c2d0dc"/>
+  <g fill="#18324a" font-family="system-ui, sans-serif">
+    <text x="48" y="41" font-weight="700" font-size="26">Общая схема</text>
+    <text x="48" y="69" font-size="17">От трёх шин до экрана</text>
+  </g>
+  <g fill="none" stroke="#405972" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M216 155L290 155"/>
+    <path d="M216 270L249 270L249 302L290 302"/>
+    <path d="M216 380L249 380L249 346L290 346"/>
+    <path d="M470 155L511 155L511 205L570 205"/>
+    <path d="M470 320L521 320L521 258L570 258"/>
+    <path d="M679 281L679 340"/>
+    <path d="M787 233L865 233"/>
+    <path d="M1065 233L1135 233"/>
+    <path d="M165 500L165 415"/>
+    <path d="M965 345L965 281"/>
+  </g>
+  <g fill="#172c42" font-family="system-ui, sans-serif" text-anchor="middle" font-size="17">
+    <rect x="48" y="120" width="168" height="70" rx="9" fill="#e5f1fc" stroke="#3680b3" stroke-width="2"/>
+    <text x="132" y="150" font-weight="700">HS-CAN</text>
+    <text x="132" y="172">Шина 0</text>
+    <rect x="48" y="235" width="168" height="70" rx="9" fill="#e5f1fc" stroke="#3680b3" stroke-width="2"/>
+    <text x="132" y="265" font-weight="700">MS-CAN</text>
+    <text x="132" y="287">Шина 1</text>
+    <rect x="48" y="345" width="168" height="70" rx="9" fill="#e5f1fc" stroke="#3680b3" stroke-width="2"/>
+    <text x="132" y="375" font-weight="700">SW-CAN</text>
+    <text x="132" y="397">Шина 2</text>
+    <rect x="290" y="118" width="180" height="75" rx="9" fill="#e4f5ee" stroke="#388670" stroke-width="2"/>
+    <text x="380" y="150.5" font-weight="700">ESP32 A</text>
+    <text x="380" y="172.5">MCP2515</text>
+    <rect x="290" y="273" width="180" height="100" rx="9" fill="#e4f5ee" stroke="#388670" stroke-width="2"/>
+    <text x="380" y="318" font-weight="700">ESP32 B</text>
+    <text x="380" y="340" font-size="15">MCP2515 + TLE6255G</text>
+    <rect x="570" y="185" width="217" height="96" rx="9" fill="#e8eefa" stroke="#586b9b" stroke-width="2"/>
+    <text x="678.5" y="228" font-weight="700">Backend</text>
+    <text x="678.5" y="250">C++ / Qt</text>
+    <rect x="570" y="340" width="217" height="70" rx="9" fill="#f0eafa" stroke="#815ab1" stroke-width="2"/>
+    <text x="678.5" y="370" font-weight="700">SQLite</text>
+    <text x="678.5" y="392">Запись RAW-кадров</text>
+    <rect x="865" y="185" width="200" height="96" rx="9" fill="#e8eefa" stroke="#586b9b" stroke-width="2"/>
+    <text x="965" y="228" font-weight="700">Интерфейс</text>
+    <text x="965" y="250">Python / PySide6</text>
+    <rect x="1135" y="185" width="155" height="96" rx="9" fill="#e4f5ee" stroke="#388670" stroke-width="2"/>
+    <text x="1212.5" y="228" font-weight="700">HDMI-экран</text>
+    <text x="1212.5" y="250">1920 × 720</text>
+    <rect x="48" y="500" width="232" height="79" rx="9" fill="#fbf2df" stroke="#ab7a30" stroke-width="2"/>
+    <text x="164" y="534.5" font-weight="700">Штатный щиток IPC</text>
+    <text x="164" y="556.5">Остаётся в сети машины</text>
+    <rect x="865" y="345" width="200" height="70" rx="9" fill="#f0eafa" stroke="#815ab1" stroke-width="2"/>
+    <text x="965" y="375" font-weight="700">Аудиосервис</text>
+    <text x="965" y="397">HTTP / WebSocket</text>
+  </g>
+  <g fill="#334a60" font-family="system-ui, sans-serif" text-anchor="middle" font-size="13">
+    <text x="250" y="142">RAW</text>
+    <text x="524" y="145">USB · 1 Мбод</text>
+    <text x="517" y="340">USB · 1 Мбод</text>
+    <text x="704" y="323">RAW</text>
+    <text x="826" y="223">IPC</text>
+    <text x="1098" y="223">HDMI</text>
+    <text x="206" y="459">ответы IPC</text>
+    <text x="1014" y="314">метаданные</text>
+  </g>
+</svg>
