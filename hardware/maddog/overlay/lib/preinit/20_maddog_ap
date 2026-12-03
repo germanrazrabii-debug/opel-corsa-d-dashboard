@@ -1,0 +1,19 @@
+#!/bin/sh
+
+maddog_preinit_start() {
+	[ -x /etc/init.d/maddog ] || return 0
+
+	/etc/init.d/maddog boot
+
+	# Lamp 2 (System): Wi-Fi link plus aggregate TX/RX activity.
+	if iw dev wlan0 info 2>/dev/null | grep -q 'ssid MAD_DOG'; then
+		led=/sys/class/leds/tp-link:green:system
+		if [ -e "$led/trigger" ]; then
+			echo netdev > "$led/trigger" 2>/dev/null
+			echo wlan0 > "$led/device_name" 2>/dev/null
+			echo 'link tx rx' > "$led/mode" 2>/dev/null
+		fi
+	fi
+}
+
+boot_hook_add preinit_main maddog_preinit_start

@@ -1,0 +1,43 @@
+#!/bin/sh /etc/rc.common
+
+START=30
+
+ensure_recovery_lan() {
+	# Cable recovery must survive even if the radio driver or hostapd fails.
+	swconfig dev switch0 load network 2>/dev/null || true
+	ip link set eth0 up 2>/dev/null || true
+	ip link add link eth0 name eth0.1 type vlan id 1 2>/dev/null || true
+	ip link set eth0.1 up 2>/dev/null || true
+	ip -4 addr flush dev eth0.1 2>/dev/null || true
+	brctl addbr br-lan 2>/dev/null || true
+	brctl setfd br-lan 0 2>/dev/null || true
+	brctl stp br-lan off 2>/dev/null || true
+	brctl addif br-lan eth0.1 2>/dev/null || true
+	ip addr add 192.168.1.1/24 dev br-lan 2>/dev/null || true
+	ip link set br-lan up 2>/dev/null || true
+}
+
+boot() {
+	if iw dev wlan0 info >/dev/null 2>&1 && \
+	   ip addr show dev br-lan 2>/dev/null | grep -q '192.168.1.1/24' && \
+	   [ -s /var/run/maddog-hostapd.pid ] && \
+	   kill -0 "$(cat /var/run/maddog-hostapd.pid)" 2>/dev/null; then
+		ip -4 addr flush dev eth0 2>/dev/null || true
+		awk '{ printf "%.2f MAD_DOG_HEALTHY\n", $1 }' /proc/uptime >> /tmp/maddog-boot.state
+		return 0
+	fi
+
+	awk '{ printf "%.2f MAD_DOG_RETRY\n", $1 }' /proc/uptime >> /tmp/maddog-boot.state
+	[ -s /var/run/maddog-dnsmasq.pid ] && kill "$(cat /var/run/maddog-dnsmasq.pid)" 2>/dev/null || true
+	[ -s /var/run/maddog-hostapd.pid ] && kill "$(cat /var/run/maddog-hostapd.pid)" 2>/dev/null || true
+
+	# Retry our minimal path. If Wi-Fi is still broken, leave 192.168.1.1 on
+	# the cable so Dropbear remains reachable for repair.
+	ensure_recovery_lan
+	/etc/init.d/maddog boot || true
+	ensure_recovery_lan
+}
+
+start() {
+	boot
+}

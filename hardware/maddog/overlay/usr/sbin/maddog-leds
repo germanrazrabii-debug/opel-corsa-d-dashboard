@@ -1,0 +1,139 @@
+#!/bin/sh
+
+WLAN=wlan0
+
+# Front-panel order: 1=Power (hardware), 2=System, 3=WLAN, 4..7=LAN1..4,
+# 8=WAN, 9=QSS. Power is intentionally untouched.
+LED_WIFI='/sys/class/leds/tp-link:green:system'
+LED_LAPTOP='/sys/class/leds/tp-link:green:wlan'
+LED_TABLET='/sys/class/leds/tp-link:green:lan1'
+LED_ESP1='/sys/class/leds/tp-link:green:lan2'
+LED_ESP2='/sys/class/leds/tp-link:green:lan3'
+LED_ESP3='/sys/class/leds/tp-link:green:lan4'
+LED_RESERVED8='/sys/class/leds/tp-link:green:wan'
+LED_RESERVED9='/sys/class/leds/tp-link:green:qss'
+
+LAPTOP_SWITCH_PORT=2
+LAPTOP_NETDEV=eth0.1
+
+MAC_TABLET='02:00:00:00:00:01'
+MAC_ESP1='02:00:00:00:00:02'
+MAC_ESP2='02:00:00:00:00:03'
+MAC_ESP3='02:00:00:00:00:04'
+
+led_off() {
+	[ -d "$1" ] || return
+	echo none > "$1/trigger"
+	echo 0 > "$1/brightness"
+}
+
+led_on() {
+	[ -d "$1" ] || return
+	echo none > "$1/trigger"
+	echo 255 > "$1/brightness"
+}
+
+led_blink() {
+	[ -d "$1" ] || return
+	echo timer > "$1/trigger"
+	echo 100 > "$1/delay_on"
+	echo 100 > "$1/delay_off"
+}
+
+netdev_led() {
+	led="$1"
+	device="$2"
+	[ -d "$led" ] || return
+	echo netdev > "$led/trigger"
+	echo "$device" > "$led/device_name"
+	echo 'link tx rx' > "$led/mode"
+}
+
+apply_state() {
+	led="$1"
+	connected="$2"
+	bytes="$3"
+	previous="$4"
+
+	if [ "$connected" != 1 ]; then
+		led_off "$led"
+	elif [ "$previous" -ge 0 ] && [ "$bytes" != "$previous" ]; then
+		led_blink "$led"
+	else
+		led_on "$led"
+	fi
+}
+
+stop_client_leds() {
+	led_off "$LED_TABLET"
+	led_off "$LED_ESP1"
+	led_off "$LED_ESP2"
+	led_off "$LED_ESP3"
+	led_off "$LED_RESERVED8"
+	led_off "$LED_RESERVED9"
+}
+
+trap 'stop_client_leds; exit 0' INT TERM EXIT
+
+# The kernel trigger handles aggregate Wi-Fi without userspace packet polling.
+# The AR7240 driver does not report the external port link through the eth0.1
+# netdev LED trigger, so lamp 3 uses switch port 2 for link and eth0.1 byte
+# counters for activity.
+netdev_led "$LED_WIFI" wlan0
+led_off "$LED_LAPTOP"
+stop_client_leds
+
+last_laptop=-1
+last_tablet=-1
+last_esp1=-1
+last_esp2=-1
+last_esp3=-1
+
+while :; do
+	laptop_connected=0
+	if swconfig dev switch0 port "$LAPTOP_SWITCH_PORT" get link 2>/dev/null | grep -q 'link:up'; then
+		laptop_connected=1
+	fi
+	laptop_bytes=0
+	if [ -d "/sys/class/net/$LAPTOP_NETDEV/statistics" ]; then
+		laptop_rx=$(cat "/sys/class/net/$LAPTOP_NETDEV/statistics/rx_bytes" 2>/dev/null)
+		laptop_tx=$(cat "/sys/class/net/$LAPTOP_NETDEV/statistics/tx_bytes" 2>/dev/null)
+		laptop_bytes=$((${laptop_rx:-0} + ${laptop_tx:-0}))
+	fi
+
+	set -- $(iw dev "$WLAN" station dump 2>/dev/null | awk \
+		-v mt="$MAC_TABLET" -v m1="$MAC_ESP1" -v m2="$MAC_ESP2" -v m3="$MAC_ESP3" '
+		/^Station / { mac=tolower($2); connected[mac]=1 }
+		/^[ \t]+rx bytes:/ { bytes[mac]+=$3 }
+		/^[ \t]+tx bytes:/ { bytes[mac]+=$3 }
+		END {
+			printf "%d %.0f %d %.0f %d %.0f %d %.0f\n",
+				connected[mt], bytes[mt],
+				connected[m1], bytes[m1],
+				connected[m2], bytes[m2],
+				connected[m3], bytes[m3]
+		}')
+
+	tablet_connected="${1:-0}"
+	tablet_bytes="${2:-0}"
+	esp1_connected="${3:-0}"
+	esp1_bytes="${4:-0}"
+	esp2_connected="${5:-0}"
+	esp2_bytes="${6:-0}"
+	esp3_connected="${7:-0}"
+	esp3_bytes="${8:-0}"
+
+	apply_state "$LED_LAPTOP" "$laptop_connected" "$laptop_bytes" "$last_laptop"
+	apply_state "$LED_TABLET" "$tablet_connected" "$tablet_bytes" "$last_tablet"
+	apply_state "$LED_ESP1" "$esp1_connected" "$esp1_bytes" "$last_esp1"
+	apply_state "$LED_ESP2" "$esp2_connected" "$esp2_bytes" "$last_esp2"
+	apply_state "$LED_ESP3" "$esp3_connected" "$esp3_bytes" "$last_esp3"
+
+	if [ "$laptop_connected" = 1 ]; then last_laptop="$laptop_bytes"; else last_laptop=-1; fi
+	if [ "$tablet_connected" = 1 ]; then last_tablet="$tablet_bytes"; else last_tablet=-1; fi
+	if [ "$esp1_connected" = 1 ]; then last_esp1="$esp1_bytes"; else last_esp1=-1; fi
+	if [ "$esp2_connected" = 1 ]; then last_esp2="$esp2_bytes"; else last_esp2=-1; fi
+	if [ "$esp3_connected" = 1 ]; then last_esp3="$esp3_bytes"; else last_esp3=-1; fi
+
+	sleep 1
+done

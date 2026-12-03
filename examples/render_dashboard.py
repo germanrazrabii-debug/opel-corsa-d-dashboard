@@ -12,6 +12,8 @@ from PySide6.QtWidgets import QApplication
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="Путь к файлу PNG")
+    parser.add_argument("--speed", type=float, default=88, help="Скорость в км/ч")
+    parser.add_argument("--rpm", type=int, default=2000, help="Обороты двигателя")
     args = parser.parse_args()
 
     frontend = Path(__file__).resolve().parents[1] / "desktop" / "Исходники" / "frontend"
@@ -23,8 +25,8 @@ def main() -> None:
     assets = frontend / "assets"
     QFontDatabase.addApplicationFont(str(assets / "fonts" / "DejaVuSans.ttf"))
     scene = DashboardScene(assets)
-    scene.set_values(speed=88, fuel=56, coolant=90)
-    scene.set_rpm(2000, immediate=True)
+    scene.set_values(speed=args.speed, fuel=56, coolant=90)
+    scene.set_rpm(args.rpm, immediate=True)
     app.processEvents()
     scene.render_image(args.output)
     print(args.output.resolve())

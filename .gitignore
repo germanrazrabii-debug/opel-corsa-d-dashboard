@@ -1,6 +1,7 @@
 .pio/
 __pycache__/
 .venv/
+/build/
 *.py[cod]
 /desktop/Зависимости/
 /desktop/Сборка/

@@ -1,0 +1,96 @@
+#!/bin/sh /etc/rc.common
+
+START=09
+STOP=89
+
+PID_HOSTAPD=/var/run/maddog-hostapd.pid
+PID_DNSMASQ=/var/run/maddog-dnsmasq.pid
+STATE=/tmp/maddog-boot.state
+
+stamp() {
+	awk -v msg="$1" '{ printf "%.2f %s\n", $1, msg }' /proc/uptime >> "$STATE"
+}
+
+stop_pid() {
+	[ -s "$1" ] || return 0
+	kill "$(cat "$1")" 2>/dev/null || true
+	rm -f "$1"
+}
+
+cleanup_preinit_parent_ip() {
+	# ar71xx preinit may leave its temporary 192.168.1.1 on raw eth0.
+	# The same address on eth0 and br-lan breaks ARP/IPv4 even though Wi-Fi and
+	# DHCP look healthy. The real LAN address must live only on br-lan.
+	ip -4 addr flush dev eth0 2>/dev/null || true
+}
+
+boot() {
+	if [ -s "$PID_HOSTAPD" ] && \
+	   kill -0 "$(cat "$PID_HOSTAPD")" 2>/dev/null && \
+	   iw dev wlan0 info 2>/dev/null | grep -q 'ssid MAD_DOG'; then
+		cleanup_preinit_parent_ip
+		awk '{ printf "%.2f MAD_DOG_ALREADY_READY\n", $1 }' /proc/uptime >> "$STATE"
+		return 0
+	fi
+
+	stop_pid "$PID_DNSMASQ"
+	stop_pid "$PID_HOSTAPD"
+	rm -f /var/run/hostapd/wlan0
+	: > "$STATE"
+	stamp "MAD_DOG_START"
+	mkdir -p /var/run /var/run/hostapd
+	ip link set lo up
+
+	# Beat the normal S10 boot path: load only the radio stack we actually need.
+	# In the baked image ath9k is already loaded by modules-boot.
+	if [ ! -d /sys/class/ieee80211/phy0 ]; then
+		modprobe ath9k || {
+			stamp "ATH9K_LOAD_FAILED"
+			return 1
+		}
+	fi
+	stamp "ATH9K_READY"
+
+	# Load the four-LAN-port VLAN in one pass and expose it to the CPU as eth0.1.
+	swconfig dev switch0 load network
+	ip link set eth0 up
+	cleanup_preinit_parent_ip
+	ip link add link eth0 name eth0.1 type vlan id 1 2>/dev/null || true
+	ip link set eth0.1 up
+	ip -4 addr flush dev eth0.1 2>/dev/null || true
+	brctl addbr br-lan 2>/dev/null || true
+	brctl setfd br-lan 0
+	brctl stp br-lan off
+	brctl addif br-lan eth0.1 2>/dev/null || true
+	ip addr add 192.168.1.1/24 dev br-lan 2>/dev/null || true
+	ip link set br-lan up
+	stamp "LAN_READY"
+
+	iw dev wlan0 del 2>/dev/null || true
+	iw phy phy0 interface add wlan0 type __ap || {
+		stamp "WLAN_CREATE_FAILED"
+		return 1
+	}
+
+	hostapd -B -s -P "$PID_HOSTAPD" /etc/maddog/hostapd.conf || {
+		stamp "HOSTAPD_FAILED"
+		return 1
+	}
+	stamp "WIFI_AP_READY"
+
+	dnsmasq --conf-file=/etc/maddog/dnsmasq.conf || {
+		stamp "DHCP_FAILED"
+		return 1
+	}
+	stamp "DHCP_READY"
+}
+
+start() {
+	boot
+}
+
+stop() {
+	stop_pid "$PID_DNSMASQ"
+	stop_pid "$PID_HOSTAPD"
+	ip link set br-lan down 2>/dev/null || true
+}

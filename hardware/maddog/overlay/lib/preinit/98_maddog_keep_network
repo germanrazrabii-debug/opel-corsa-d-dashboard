@@ -1,0 +1,12 @@
+#!/bin/sh
+
+maddog_keep_network() {
+	# The stock final preinit hook tears down its temporary LAN. Once our bridge
+	# owns 192.168.1.1, keep it alive for Wi-Fi traffic and cable recovery.
+	if ip -4 addr show dev br-lan 2>/dev/null | grep -q '192.168.1.1/24'; then
+		pi_ifname=
+	fi
+}
+
+boot_hook_add preinit_main maddog_keep_network
+

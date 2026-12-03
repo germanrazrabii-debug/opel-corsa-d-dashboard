@@ -1,0 +1,24 @@
+#!/bin/sh /etc/rc.common
+
+# Run immediately after OpenWrt's S96led, which otherwise restores the board's
+# default System/WAN triggers over the MAD_DOG front-panel mapping.
+START=97
+STOP=88
+
+PIDFILE=/var/run/maddog-leds.pid
+
+start() {
+	if [ -s "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+		return 0
+	fi
+
+	/usr/sbin/maddog-leds >/dev/null 2>&1 &
+	echo $! > "$PIDFILE"
+}
+
+stop() {
+	if [ -s "$PIDFILE" ]; then
+		kill "$(cat "$PIDFILE")" 2>/dev/null
+		rm -f "$PIDFILE"
+	fi
+}

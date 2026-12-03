@@ -1,0 +1,14 @@
+QT += widgets svg serialport network concurrent
+CONFIG += console c++17
+CONFIG -= app_bundle
+TARGET = enginecan_regression
+INCLUDEPATH += ..
+SOURCES += regression.cpp ../mainwindow.cpp ../obdcatalogwidget.cpp ../obdcatalog.cpp
+SOURCES += ../usbv2link.cpp ../gvretlink.cpp ../canlogreader.cpp ../canlogrecorder.cpp
+SOURCES += ../diagnosticlog.cpp
+SOURCES += ../workbench.cpp
+HEADERS += ../workbench.h ../scanengine.h
+HEADERS += ../diagnosticlog.h
+HEADERS += ../mainwindow.h ../obdcatalogwidget.h ../usbv2link.h ../gvretlink.h ../projectpaths.h
+FORMS += ../mainwindow.ui
+RESOURCES += ../assets.qrc

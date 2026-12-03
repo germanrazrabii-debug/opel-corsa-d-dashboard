@@ -1,0 +1,19 @@
+<RCC>
+    <qresource prefix="/icons">
+        <file alias="enginecan.svg">assets/icons/enginecan.svg</file>
+        <file alias="plug.svg">assets/icons/plug.svg</file>
+        <file alias="folder.svg">assets/icons/folder.svg</file>
+        <file alias="layers.svg">assets/icons/layers.svg</file>
+        <file alias="record.svg">assets/icons/record.svg</file>
+        <file alias="stop.svg">assets/icons/stop.svg</file>
+        <file alias="filter.svg">assets/icons/filter.svg</file>
+        <file alias="reset.svg">assets/icons/reset.svg</file>
+        <file alias="download.svg">assets/icons/download.svg</file>
+        <file alias="bookmark.svg">assets/icons/bookmark.svg</file>
+        <file alias="search.svg">assets/icons/search.svg</file>
+        <file alias="table.svg">assets/icons/table.svg</file>
+        <file alias="chart.svg">assets/icons/chart.svg</file>
+        <file alias="sliders.svg">assets/icons/sliders.svg</file>
+        <file alias="info.svg">assets/icons/info.svg</file>
+    </qresource>
+</RCC>
