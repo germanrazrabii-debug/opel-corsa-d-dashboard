@@ -1,0 +1,68 @@
+diff --git a/chipset/realtek/btstack_chipset_realtek.c b/chipset/realtek/btstack_chipset_realtek.c
+index e49794b..cf51a5e 100644
+--- a/chipset/realtek/btstack_chipset_realtek.c
++++ b/chipset/realtek/btstack_chipset_realtek.c
+@@ -180,6 +180,7 @@ typedef struct {
+ 
+ static const patch_info_usb fw_patch_table_usb[] = {
+ /* { pid, lmp_sub, mp_fw_name, fw_name, config_name, chip_type } */
++    {0x0115, 0x8761, "mp_rtl8761b_fw", "rtl8761bu_fw", "rtl8761bu_config", NULL, 0, RTL8761BU}, /* Mercusys MA530, VID 2C4E */
+     {0x1724, 0x1200, "mp_rtl8723a_fw", "rtl8723a_fw", "rtl8723a_config", NULL, 0, RTLPREVIOUS},	/* RTL8723A */
+     {0x8723, 0x1200, "mp_rtl8723a_fw", "rtl8723a_fw", "rtl8723a_config", NULL, 0, RTLPREVIOUS},	/* 8723AE */
+     {0xA723, 0x1200, "mp_rtl8723a_fw", "rtl8723a_fw", "rtl8723a_config", NULL, 0, RTLPREVIOUS},	/* 8723AE for LI */
+diff --git a/port/windows-winusb/CMakeLists.txt b/port/windows-winusb/CMakeLists.txt
+index 8a3c875..022c29d 100644
+--- a/port/windows-winusb/CMakeLists.txt
++++ b/port/windows-winusb/CMakeLists.txt
+@@ -36,6 +36,7 @@ include_directories(../../3rd-party/rijndael)
+ include_directories(../../3rd-party/yxml)
+ include_directories(../../src)
+ include_directories(../../chipset/zephyr)
++include_directories(../../chipset/realtek)
+ include_directories(../../platform/embedded)
+ include_directories(../../platform/posix)
+ include_directories(../../platform/windows)
+@@ -51,6 +52,7 @@ file(GLOB SOURCES_MD5       "../../3rd-party/md5/md5.c")
+ file(GLOB SOURCES_RIJNDAEL  "../../3rd-party/rijndael/rijndael.c")
+ file(GLOB SOURCES_WINDOWS   "../../platform/windows/*.c")
+ file(GLOB SOURCES_ZEPHYR    "../../chipset/zephyr/*.c")
++file(GLOB SOURCES_REALTEK   "../../chipset/realtek/*.c")
+ file(GLOB SOURCES_LC3_GOOGLE "../../3rd-party/lc3-google/src/*.c")
+ file(GLOB SOURCES_PORT      "main.c" "../../platform/posix/btstack_audio_portaudio.c")
+ file(GLOB SOURCES_YXML      "../../3rd-party/yxml/yxml.c")
+@@ -67,6 +69,7 @@ set(SOURCES
+  ${SOURCES_MD5}
+  ${SOURCES_PORT}
+  ${SOURCES_RIJNDAEL}
++ ${SOURCES_REALTEK}
+  ${SOURCES_SRC}
+  ${SOURCES_UECC}
+  ${SOURCES_WINDOWS}
+diff --git a/port/windows-winusb/main.c b/port/windows-winusb/main.c
+index d828c40..386288c 100644
+--- a/port/windows-winusb/main.c
++++ b/port/windows-winusb/main.c
+@@ -68,6 +68,7 @@
+ #include "hci_dump_windows_fs.h"
+ #include "hci_transport.h"
+ #include "hci_transport_usb.h"
++#include "btstack_chipset_realtek.h"
+ 
+ int btstack_main(int argc, const char * argv[]);
+ 
+@@ -145,8 +146,15 @@ int main(int argc, const char * argv[]){
+     hci_dump_init(hci_dump_impl);
+     printf("Packet Log: %s\n", pklg_path);
+ 
++    // Select only the external Mercusys/Realtek controller and use the
++    // existing BTstack RTL8761BU firmware/config initialization path.
++    hci_transport_usb_add_device(0x2c4e, 0x0115);
++
+     // init HCI
+     hci_init(hci_transport_usb_instance(), NULL);
++    btstack_chipset_realtek_set_product_id(0x0115);
++    hci_set_chipset(btstack_chipset_realtek_instance());
++    hci_enable_custom_pre_init();
+ 
+ #ifdef HAVE_PORTAUDIO
+     btstack_audio_sink_set_instance(btstack_audio_portaudio_sink_get_instance());

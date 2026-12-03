@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+/artifacts/
+/native/build*/
+/native/artifacts*/
+/installer/winusb-package/*.cat
+/installer/winusb-package/*.cer
+/installer/winusb-package/*.pfx
+/installer/winusb-package/*.pvk

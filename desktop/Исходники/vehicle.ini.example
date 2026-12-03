@@ -1,0 +1,46 @@
+; Runtime settings belong in vehicle.ini beside Corsa_FINAL_V1.exe.
+; This example is not an overwritable runtime configuration.
+[Vehicle]
+engine=petrol
+
+[Polling]
+enabled=true
+interval_ms=500
+ttl_ms=3000
+yield_to_external_tx=true
+external_quiet_ms=1000
+; Explicitly pause background reads for an exclusive diagnostic session.
+; A connected receive-only GVRET client does not pause anything.
+exclusive_pause=false
+
+[Equipment]
+charging=true
+oil_level_yellow=true
+oil_pressure_red=true
+check_engine=true
+svs=true
+abs=true
+seat_belt=true
+airbag=true
+high_beam=true
+fog_rear=true
+turn_left=true
+turn_right=true
+parking_brake=true
+coolant_telltale=true
+low_fuel_lamp=true
+high_coolant_lamp=true
+; Owner profile: petrol, no cruise/front fog/stock parking/trailer.
+glow_plug=false
+water_in_fuel=false
+cruise_control=false
+fog_front=false
+park_pilot=false
+trailer_turn=false
+; Equipment unconfirmed. EPS/exterior mappings are also unknown.
+esp=false
+afl=false
+eps_yellow=false
+exterior_lighting=false
+; Data only; never rendered as a brake warning or combined with parking brake.
+brake_fluid_ok=false

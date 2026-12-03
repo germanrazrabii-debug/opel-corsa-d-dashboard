@@ -1,0 +1,107 @@
+qt_add_executable(ipc_status_test ipc_status_test.cpp)
+target_link_libraries(ipc_status_test PRIVATE CorsaFinalCore)
+add_test(NAME ipc_status_test COMMAND ipc_status_test)
+set_tests_properties(ipc_status_test PROPERTIES TIMEOUT 20)
+qt_add_executable(tx_b21_integration_test tx_b21_integration_test.cpp)
+target_link_libraries(tx_b21_integration_test PRIVATE CorsaFinalCore)
+add_test(NAME tx_b21_integration_test COMMAND tx_b21_integration_test)
+set_tests_properties(tx_b21_integration_test PROPERTIES TIMEOUT 20)
+qt_add_executable(storage_progress_test storage_progress_test.cpp)
+target_link_libraries(storage_progress_test PRIVATE CorsaFinalCore)
+add_test(NAME storage_progress_test COMMAND storage_progress_test)
+set_tests_properties(storage_progress_test PROPERTIES TIMEOUT 20)
+qt_add_executable(audit_storage_regressions_test audit_storage_regressions_test.cpp)
+target_link_libraries(audit_storage_regressions_test PRIVATE CorsaFinalCore)
+add_test(NAME audit_storage_regressions_test COMMAND audit_storage_regressions_test)
+set_tests_properties(audit_storage_regressions_test PROPERTIES TIMEOUT 60)
+qt_add_executable(dashboard_diagnostics_regressions diagnostics_regressions_test.cpp)
+target_link_libraries(dashboard_diagnostics_regressions PRIVATE CorsaFinalCore)
+add_test(NAME dashboard_diagnostics_regressions COMMAND dashboard_diagnostics_regressions)
+set_tests_properties(dashboard_diagnostics_regressions PROPERTIES TIMEOUT 60)
+qt_add_executable(review_regressions_test review_regressions_test.cpp)
+target_link_libraries(review_regressions_test PRIVATE CorsaFinalCore)
+add_test(NAME review_regressions_test COMMAND review_regressions_test)
+set_tests_properties(review_regressions_test PROPERTIES TIMEOUT 15)
+qt_add_executable(fuel_v46_test fuel_v46_test.cpp)
+target_link_libraries(fuel_v46_test PRIVATE CorsaFinalCore)
+add_test(NAME fuel_v46_test COMMAND fuel_v46_test)
+set_tests_properties(fuel_v46_test PROPERTIES TIMEOUT 15)
+qt_add_executable(body_indicators_test body_indicators_test.cpp)
+target_link_libraries(body_indicators_test PRIVATE CorsaFinalCore)
+add_test(NAME body_indicators_test COMMAND body_indicators_test)
+qt_add_executable(turn_requests_test turn_requests_test.cpp)
+target_link_libraries(turn_requests_test PRIVATE CorsaFinalCore)
+add_test(NAME turn_requests_test COMMAND turn_requests_test)
+set_tests_properties(turn_requests_test PROPERTIES TIMEOUT 10)
+qt_add_executable(speed_freshness_test speed_freshness_test.cpp)
+target_link_libraries(speed_freshness_test PRIVATE CorsaFinalCore)
+add_test(NAME speed_freshness_test COMMAND speed_freshness_test)
+set_tests_properties(speed_freshness_test PROPERTIES TIMEOUT 10)
+
+qt_add_executable(frontend_ipc_test frontend_ipc_test.cpp)
+target_link_libraries(frontend_ipc_test PRIVATE CorsaFinalCore)
+add_test(NAME frontend_ipc_test COMMAND frontend_ipc_test)
+set_tests_properties(frontend_ipc_test PROPERTIES TIMEOUT 10)
+
+qt_add_executable(indicator_session_test indicator_session_test.cpp)
+target_link_libraries(indicator_session_test PRIVATE CorsaFinalCore)
+add_test(NAME indicator_session_test COMMAND indicator_session_test)
+set_tests_properties(indicator_session_test PROPERTIES TIMEOUT 10)
+
+qt_add_executable(lighting_mode_decoder_test lighting_mode_decoder_test.cpp)
+target_link_libraries(lighting_mode_decoder_test PRIVATE CorsaFinalCore)
+add_test(NAME lighting_mode_decoder_test COMMAND lighting_mode_decoder_test)
+set_tests_properties(lighting_mode_decoder_test PROPERTIES TIMEOUT 15)
+
+qt_add_executable(high_beam_decoder_test high_beam_decoder_test.cpp)
+target_link_libraries(high_beam_decoder_test PRIVATE CorsaFinalCore)
+add_test(NAME high_beam_decoder_test COMMAND high_beam_decoder_test)
+set_tests_properties(high_beam_decoder_test PROPERTIES TIMEOUT 10)
+
+qt_add_executable(diagnostics_synthetic_test
+    diagnostics_synthetic_test.cpp)
+target_link_libraries(diagnostics_synthetic_test PRIVATE CorsaFinalCore)
+add_test(NAME diagnostics_synthetic_test COMMAND diagnostics_synthetic_test)
+
+qt_add_executable(telemetry_storage_synthetic_test
+    telemetry_storage_synthetic_test.cpp)
+target_link_libraries(telemetry_storage_synthetic_test PRIVATE CorsaFinalCore)
+add_test(
+    NAME telemetry_storage_synthetic_test
+    COMMAND telemetry_storage_synthetic_test)
+
+qt_add_executable(final_services_synthetic_test
+    final_services_synthetic_test.cpp)
+target_link_libraries(final_services_synthetic_test PRIVATE CorsaFinalCore)
+add_test(
+    NAME final_services_synthetic_test
+    COMMAND final_services_synthetic_test)
+
+qt_add_executable(v28_decoder_threaded_synthetic_test
+    v28_decoder_threaded_synthetic_test.cpp)
+target_link_libraries(v28_decoder_threaded_synthetic_test PRIVATE CorsaFinalCore)
+add_test(
+    NAME v28_decoder_threaded_synthetic_test
+    COMMAND v28_decoder_threaded_synthetic_test)
+
+qt_add_executable(usb_v2_protocol_test
+    usb_v2_protocol_test.cpp)
+target_link_libraries(usb_v2_protocol_test PRIVATE CorsaFinalCore)
+add_test(NAME usb_v2_protocol_test COMMAND usb_v2_protocol_test)
+
+qt_add_executable(can_storage_synthetic_test
+    can_storage_synthetic_test.cpp)
+target_link_libraries(can_storage_synthetic_test PRIVATE CorsaFinalCore)
+add_test(NAME can_storage_synthetic_test COMMAND can_storage_synthetic_test)
+
+qt_add_executable(audio_service_client_test
+    audio_service_client_test.cpp)
+target_link_libraries(audio_service_client_test PRIVATE CorsaFinalCore)
+add_test(NAME audio_service_client_test COMMAND audio_service_client_test)
+
+qt_add_executable(usb_adversarial_audit
+    usb_adversarial_audit.cpp)
+target_compile_options(usb_adversarial_audit PRIVATE -UNDEBUG)
+target_link_libraries(usb_adversarial_audit PRIVATE CorsaFinalCore)
+add_test(NAME usb_adversarial_audit COMMAND usb_adversarial_audit)
+set_tests_properties(usb_adversarial_audit PROPERTIES TIMEOUT 30)

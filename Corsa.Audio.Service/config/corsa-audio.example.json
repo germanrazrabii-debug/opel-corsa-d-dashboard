@@ -1,0 +1,11 @@
+{
+  "port": 1001,
+  "adapterInstanceId": "USB\\VID_2C4E&PID_0115\\000000000000",
+  "outputEndpointName": "Динамики (Realtek High Definition Audio)",
+  "sourceVolume": 100,
+  "outputVolume": 100,
+  "artworkCacheBytes": 5242880,
+  "logRetentionDays": 7,
+  "logRetentionBytes": 524288000,
+  "ownerBdAddrs": []
+}

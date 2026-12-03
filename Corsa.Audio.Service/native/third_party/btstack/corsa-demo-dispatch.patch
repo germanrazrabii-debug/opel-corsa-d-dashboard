@@ -1,0 +1,159 @@
+diff --git a/example/a2dp_sink_demo.c b/example/a2dp_sink_demo.c
+--- a/example/a2dp_sink_demo.c
++++ b/example/a2dp_sink_demo.c
+@@ -65,9 +65,11 @@
+ #include <inttypes.h>
+ #include <stdint.h>
+ #include <stdio.h>
++#include <stdlib.h>
+ #include <string.h>
+ 
+ #include "btstack.h"
++#include "corsa_worker_bridge.h"
+@@ -259,10 +261,47 @@ static void handle_l2cap_media_data_packet(uint8_t seid, uint8_t *packet, uint16
+ static void avrcp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size);
+ static void avrcp_controller_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size);
+ static void avrcp_target_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size);
++static void corsa_worker_command_handler(uint16_t type, const uint8_t * payload, uint32_t payload_length, const uint8_t correlation_id[16]);
+ #ifdef HAVE_BTSTACK_STDIN
+ static void stdin_process(char cmd);
+ #endif
++
++typedef enum { CORSA_PENDING_NONE, CORSA_PENDING_A2DP_CONNECT, CORSA_PENDING_A2DP_DISCONNECT,
++    CORSA_PENDING_A2DP_RECONNECT, CORSA_PENDING_AVRCP_CONNECT, CORSA_PENDING_AVRCP_DISCONNECT,
++    CORSA_PENDING_AVRCP_OPERATION } corsa_pending_kind_t;
++typedef struct { corsa_pending_kind_t kind; uint8_t correlation_id[16]; } corsa_pending_command_t;
++static corsa_pending_command_t corsa_a2dp_pending;
++static corsa_pending_command_t corsa_avrcp_pending;
++static corsa_pending_command_t corsa_operation_pending;
++static void corsa_complete(corsa_pending_command_t * pending, uint8_t status){
++    if (pending->kind == CORSA_PENDING_NONE) return;
++    corsa_worker_bridge_complete_command(pending->correlation_id,
++        status == ERROR_CODE_SUCCESS ? "{\"state\":\"succeeded\"}" : "{\"state\":\"failed\",\"error\":\"btstack_status\"}");
++    pending->kind = CORSA_PENDING_NONE;
++}
++static int corsa_set_pending(corsa_pending_command_t * pending, corsa_pending_kind_t kind, const uint8_t correlation_id[16]){
++    if (pending->kind != CORSA_PENDING_NONE){ corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"failed\",\"error\":\"busy\"}"); return -1; }
++    pending->kind = kind;
++    memcpy(pending->correlation_id, correlation_id, sizeof(pending->correlation_id));
++    return 0;
++}
+@@ -796,6 +835,7 @@ static void avrcp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t
+                 printf("AVRCP: Connection failed, status 0x%02x\n", status);
+                 connection->avrcp_cid = 0;
++                corsa_complete(&corsa_avrcp_pending, status);
+                 return;
+@@ -814,6 +854,8 @@ static void avrcp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t
+             // query supported events:
+             avrcp_controller_get_supported_events(connection->avrcp_cid);
++            corsa_worker_bridge_emit_state("{\"connection\":\"avrcp\",\"state\":\"connected\"}");
++            corsa_complete(&corsa_avrcp_pending, ERROR_CODE_SUCCESS);
+             return;
+@@ -821,6 +863,8 @@ static void avrcp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t
+             connection->avrcp_cid = 0;
+             connection->notifications_supported_by_target = 0;
++            corsa_worker_bridge_emit_state("{\"connection\":\"avrcp\",\"state\":\"disconnected\"}");
++            corsa_complete(&corsa_avrcp_pending, ERROR_CODE_SUCCESS);
+             return;
+@@ -970,6 +1014,7 @@ static void avrcp_controller_packet_handler(uint8_t packet_type, uint16_t channe
+                 default:
+                     break;
+             }
++            corsa_complete(&corsa_operation_pending, avrcp_subevent_operation_complete_get_status(packet));
+             break;
+@@ -1027,6 +1072,81 @@ static uint8_t a2dp_sink_demo_set_volume_percentage(uint16_t avrcp_cid, int new_
+     return status;
+ }
++static int corsa_operation_is(const char * json, const char * operation){ char expected[160]; snprintf(expected, sizeof(expected), "\"operation\":\"%s\"", operation); return strstr(json, expected) != NULL; }
++static int corsa_json_int(const char * json, const char * property, int fallback){ char expected[80]; char * value; snprintf(expected, sizeof(expected), "\"%s\":", property); value = strstr(json, expected); return value == NULL ? fallback : (int) strtol(value + strlen(expected), NULL, 10); }
++static void corsa_worker_command_handler(uint16_t type, const uint8_t * payload, uint32_t payload_length, const uint8_t correlation_id[16]){
++    char json[2049]; uint8_t status = ERROR_CODE_SUCCESS;
++    a2dp_sink_demo_a2dp_connection_t * a2dp_connection = &a2dp_sink_demo_a2dp_connection;
++    a2dp_sink_demo_avrcp_connection_t * avrcp_connection = &a2dp_sink_demo_avrcp_connection;
++    if (type == 7){ corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"succeeded\"}"); hci_power_control(HCI_POWER_OFF); return; }
++    if (payload_length >= sizeof(json)){ corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"failed\",\"error\":\"payload_too_large\"}"); return; }
++    memcpy(json, payload, payload_length); json[payload_length] = 0;
++    if (corsa_operation_is(json, "devices/connect") || corsa_operation_is(json, "a2dp/connect")){
++        char * address = strstr(json, "\"address\":\"");
++        if (address == NULL){ corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"failed\",\"error\":\"address_required\"}"); return; }
++        address += strlen("\"address\":\"");
++        if (sscanf_bd_addr(address, device_addr) == 0){ corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"failed\",\"error\":\"invalid_address\"}"); return; }
++        if (corsa_set_pending(&corsa_a2dp_pending, CORSA_PENDING_A2DP_CONNECT, correlation_id) != 0) return;
++        status = a2dp_sink_establish_stream(device_addr, &a2dp_connection->a2dp_cid);
++        if (status != ERROR_CODE_SUCCESS) corsa_complete(&corsa_a2dp_pending, status); return;
++    }
++    if (corsa_operation_is(json, "devices/disconnect") || corsa_operation_is(json, "a2dp/disconnect")){
++        if (a2dp_connection->a2dp_cid == 0){ corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"succeeded\"}"); return; }
++        if (corsa_set_pending(&corsa_a2dp_pending, CORSA_PENDING_A2DP_DISCONNECT, correlation_id) != 0) return; a2dp_sink_disconnect(a2dp_connection->a2dp_cid); return;
++    }
++    if (corsa_operation_is(json, "devices/reconnect") || corsa_operation_is(json, "a2dp/reconnect")){
++        if (a2dp_connection->a2dp_cid == 0){ corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"failed\",\"error\":\"address_required\"}"); return; }
++        if (corsa_set_pending(&corsa_a2dp_pending, CORSA_PENDING_A2DP_RECONNECT, correlation_id) != 0) return; a2dp_sink_disconnect(a2dp_connection->a2dp_cid); return;
++    }
++    if (corsa_operation_is(json, "avrcp/connect")){ if (corsa_set_pending(&corsa_avrcp_pending, CORSA_PENDING_AVRCP_CONNECT, correlation_id) != 0) return; status = avrcp_connect(device_addr, &avrcp_connection->avrcp_cid); if (status != ERROR_CODE_SUCCESS) corsa_complete(&corsa_avrcp_pending, status); return; }
++    if (corsa_operation_is(json, "avrcp/disconnect")){ if (avrcp_connection->avrcp_cid == 0){ corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"succeeded\"}"); return; } if (corsa_set_pending(&corsa_avrcp_pending, CORSA_PENDING_AVRCP_DISCONNECT, correlation_id) != 0) return; status = avrcp_disconnect(avrcp_connection->avrcp_cid); if (status != ERROR_CODE_SUCCESS) corsa_complete(&corsa_avrcp_pending, status); return; }
++    if (corsa_operation_is(json, "volumes/source")){ status = a2dp_sink_demo_set_volume_percentage(avrcp_connection->avrcp_cid, corsa_json_int(json, "value", volume_percentage)); corsa_worker_bridge_complete_command(correlation_id, status == ERROR_CODE_SUCCESS ? "{\"state\":\"succeeded\",\"completion\":\"local_stack\"}" : "{\"state\":\"failed\",\"error\":\"btstack_status\"}"); return; }
++    else if (corsa_operation_is(json, "playback/play")){ if (corsa_set_pending(&corsa_operation_pending, CORSA_PENDING_AVRCP_OPERATION, correlation_id) != 0) return; status = avrcp_controller_play(avrcp_connection->avrcp_cid); }
++    else if (corsa_operation_is(json, "playback/pause")){ if (corsa_set_pending(&corsa_operation_pending, CORSA_PENDING_AVRCP_OPERATION, correlation_id) != 0) return; status = avrcp_controller_pause(avrcp_connection->avrcp_cid); }
++    else if (corsa_operation_is(json, "playback/stop")){ if (corsa_set_pending(&corsa_operation_pending, CORSA_PENDING_AVRCP_OPERATION, correlation_id) != 0) return; status = avrcp_controller_stop(avrcp_connection->avrcp_cid); }
++    else if (corsa_operation_is(json, "playback/next")){ if (corsa_set_pending(&corsa_operation_pending, CORSA_PENDING_AVRCP_OPERATION, correlation_id) != 0) return; status = avrcp_controller_forward(avrcp_connection->avrcp_cid); }
++    else if (corsa_operation_is(json, "playback/previous")){ if (corsa_set_pending(&corsa_operation_pending, CORSA_PENDING_AVRCP_OPERATION, correlation_id) != 0) return; status = avrcp_controller_backward(avrcp_connection->avrcp_cid); }
++    else if (corsa_operation_is(json, "playback/fast-forward/press")){ if (corsa_set_pending(&corsa_operation_pending, CORSA_PENDING_AVRCP_OPERATION, correlation_id) != 0) return; status = avrcp_controller_press_and_hold_fast_forward(avrcp_connection->avrcp_cid); }
++    else if (corsa_operation_is(json, "playback/rewind/press")){ if (corsa_set_pending(&corsa_operation_pending, CORSA_PENDING_AVRCP_OPERATION, correlation_id) != 0) return; status = avrcp_controller_press_and_hold_rewind(avrcp_connection->avrcp_cid); }
++    else if (corsa_operation_is(json, "playback/fast-forward/release") || corsa_operation_is(json, "playback/rewind/release")){ if (corsa_set_pending(&corsa_operation_pending, CORSA_PENDING_AVRCP_OPERATION, correlation_id) != 0) return; status = avrcp_controller_release_press_and_hold_cmd(avrcp_connection->avrcp_cid); }
++    else if (corsa_operation_is(json, "playback/toggle")){ corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"unsupported\",\"error\":\"toggle_requires_known_playback_state\"}"); return; }
++    else if (corsa_operation_is(json, "playback/seek")){ corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"unsupported\",\"error\":\"seek_not_supported\"}"); return; }
++    else { corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"unsupported\",\"error\":\"operation_unsupported\"}"); return; }
++    if (status != ERROR_CODE_SUCCESS) corsa_complete(&corsa_operation_pending, status);
++}
+@@ -1128,6 +1248,7 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+             status = a2dp_subevent_stream_established_get_status(packet);
+             if (status != ERROR_CODE_SUCCESS){
+                 printf("A2DP  Sink      : Streaming connection failed, status 0x%02x\n", status);
++                corsa_complete(&corsa_a2dp_pending, status);
+                 break;
+@@ -1142,6 +1263,8 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+             memcpy(device_addr, a2dp_conn->addr, 6);
+ #endif
++            corsa_worker_bridge_emit_state("{\"connection\":\"a2dp\",\"state\":\"connected\"}");
++            corsa_complete(&corsa_a2dp_pending, ERROR_CODE_SUCCESS);
+             break;
+@@ -1153,6 +1276,7 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+             printf("A2DP  Sink      : Stream started\n");
+             a2dp_conn->stream_state = STREAM_STATE_PLAYING;
++            corsa_worker_bridge_emit_media("{\"playback\":\"playing\"}");
+@@ -1164,12 +1288,17 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+             printf("A2DP  Sink      : Stream paused\n");
+             a2dp_conn->stream_state = STREAM_STATE_PAUSED;
++            corsa_worker_bridge_emit_media("{\"playback\":\"paused\"}");
+             media_processing_pause();
+             break;
+@@ -1171,6 +1297,10 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+             printf("A2DP  Sink      : Stream released\n");
+             a2dp_conn->stream_state = STREAM_STATE_CLOSED;
++            corsa_worker_bridge_emit_state("{\"connection\":\"a2dp\",\"state\":\"disconnected\"}");
++            if (corsa_a2dp_pending.kind != CORSA_PENDING_A2DP_RECONNECT){
++                corsa_complete(&corsa_a2dp_pending, ERROR_CODE_SUCCESS);
++            }
+             media_processing_close();
+             break;
+@@ -1177,6 +1307,14 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+             printf("A2DP  Sink      : Signaling connection released\n");
+             a2dp_conn->a2dp_cid = 0;
+             media_processing_close();
++            corsa_worker_bridge_emit_state("{\"connection\":\"a2dp\",\"state\":\"disconnected\"}");
++            if (corsa_a2dp_pending.kind == CORSA_PENDING_A2DP_RECONNECT){
++                corsa_a2dp_pending.kind = CORSA_PENDING_A2DP_CONNECT;
++                status = a2dp_sink_establish_stream(device_addr, &a2dp_conn->a2dp_cid);
++                if (status != ERROR_CODE_SUCCESS) corsa_complete(&corsa_a2dp_pending, status);
++            } else {
++                corsa_complete(&corsa_a2dp_pending, ERROR_CODE_SUCCESS);
++            }
+             break;
+@@ -1435,6 +1573,7 @@ int btstack_main(int argc, const char * argv[]){
+     (void)argv;
+ 
+     setup_demo();
++    corsa_worker_bridge_set_command_handler(corsa_worker_command_handler);
+ 
+ #ifdef HAVE_BTSTACK_STDIN

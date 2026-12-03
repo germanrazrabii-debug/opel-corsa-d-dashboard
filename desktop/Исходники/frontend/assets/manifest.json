@@ -1,0 +1,2206 @@
+{
+  "canvas": [
+    2048,
+    768
+  ],
+  "items": [
+    {
+      "name": "frame_left",
+      "box": [
+        33,
+        113,
+        464,
+        526
+      ],
+      "kind": "decoration",
+      "themes": {
+        "low": [
+          "frame_left_low_white.svg",
+          "frame_left_low_accent.svg"
+        ],
+        "medium": [
+          "frame_left_medium_white.svg",
+          "frame_left_medium_accent.svg"
+        ],
+        "high": [
+          "frame_left_high_white.svg",
+          "frame_left_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "frame_right",
+      "box": [
+        1551,
+        113,
+        463,
+        526
+      ],
+      "kind": "decoration",
+      "themes": {
+        "low": [
+          "frame_right_low_white.svg",
+          "frame_right_low_accent.svg"
+        ],
+        "medium": [
+          "frame_right_medium_white.svg",
+          "frame_right_medium_accent.svg"
+        ],
+        "high": [
+          "frame_right_high_white.svg",
+          "frame_right_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "traces_top_left",
+      "box": [
+        140,
+        66,
+        678,
+        88
+      ],
+      "kind": "decoration",
+      "themes": {
+        "low": [
+          "traces_top_left_low_white.svg",
+          "traces_top_left_low_accent.svg"
+        ],
+        "medium": [
+          "traces_top_left_medium_white.svg",
+          "traces_top_left_medium_accent.svg"
+        ],
+        "high": [
+          "traces_top_left_high_white.svg",
+          "traces_top_left_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "traces_top_right",
+      "box": [
+        1230,
+        67,
+        678,
+        87
+      ],
+      "kind": "decoration",
+      "themes": {
+        "low": [
+          "traces_top_right_low_white.svg",
+          "traces_top_right_low_accent.svg"
+        ],
+        "medium": [
+          "traces_top_right_medium_white.svg",
+          "traces_top_right_medium_accent.svg"
+        ],
+        "high": [
+          "traces_top_right_high_white.svg",
+          "traces_top_right_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "traces_bottom_left",
+      "box": [
+        86,
+        628,
+        390,
+        49
+      ],
+      "kind": "decoration",
+      "themes": {
+        "low": [
+          "traces_bottom_left_low_white.svg",
+          "traces_bottom_left_low_accent.svg"
+        ],
+        "medium": [
+          "traces_bottom_left_medium_white.svg",
+          "traces_bottom_left_medium_accent.svg"
+        ],
+        "high": [
+          "traces_bottom_left_high_white.svg",
+          "traces_bottom_left_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "traces_bottom_right",
+      "box": [
+        1574,
+        628,
+        388,
+        49
+      ],
+      "kind": "decoration",
+      "themes": {
+        "low": [
+          "traces_bottom_right_low_white.svg",
+          "traces_bottom_right_low_accent.svg"
+        ],
+        "medium": [
+          "traces_bottom_right_medium_white.svg",
+          "traces_bottom_right_medium_accent.svg"
+        ],
+        "high": [
+          "traces_bottom_right_high_white.svg",
+          "traces_bottom_right_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "card_fuel",
+      "box": [
+        176,
+        289,
+        314,
+        170
+      ],
+      "kind": "decoration",
+      "themes": {
+        "low": [
+          "card_fuel_low_white.svg",
+          "card_fuel_low_accent.svg"
+        ],
+        "medium": [
+          "card_fuel_medium_white.svg",
+          "card_fuel_medium_accent.svg"
+        ],
+        "high": [
+          "card_fuel_high_white.svg",
+          "card_fuel_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "card_coolant",
+      "box": [
+        1559,
+        289,
+        313,
+        170
+      ],
+      "kind": "decoration",
+      "themes": {
+        "low": [
+          "card_coolant_low_white.svg",
+          "card_coolant_low_accent.svg"
+        ],
+        "medium": [
+          "card_coolant_medium_white.svg",
+          "card_coolant_medium_accent.svg"
+        ],
+        "high": [
+          "card_coolant_high_white.svg",
+          "card_coolant_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "status_rail_left",
+      "box": [
+        558,
+        117,
+        139,
+        525
+      ],
+      "kind": "decoration",
+      "themes": {
+        "low": [
+          "status_rail_left_low_white.svg",
+          "status_rail_left_low_accent.svg"
+        ],
+        "medium": [
+          "status_rail_left_medium_white.svg",
+          "status_rail_left_medium_accent.svg"
+        ],
+        "high": [
+          "status_rail_left_high_white.svg",
+          "status_rail_left_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "status_rail_right",
+      "box": [
+        1352,
+        117,
+        139,
+        521
+      ],
+      "kind": "decoration",
+      "themes": {
+        "low": [
+          "status_rail_right_low_white.svg",
+          "status_rail_right_low_accent.svg"
+        ],
+        "medium": [
+          "status_rail_right_medium_white.svg",
+          "status_rail_right_medium_accent.svg"
+        ],
+        "high": [
+          "status_rail_right_high_white.svg",
+          "status_rail_right_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "rim_0",
+      "box": [
+        708,
+        482,
+        51,
+        70
+      ],
+      "kind": "rim",
+      "themes": {
+        "low": [
+          "rim_0_low_white.svg",
+          "rim_0_low_accent.svg"
+        ],
+        "medium": [
+          "rim_0_medium_white.svg",
+          "rim_0_medium_accent.svg"
+        ],
+        "high": [
+          "rim_0_high_white.svg",
+          "rim_0_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "rim_1",
+      "box": [
+        680,
+        314,
+        56,
+        178
+      ],
+      "kind": "rim",
+      "themes": {
+        "low": [
+          "rim_1_low_white.svg",
+          "rim_1_low_accent.svg"
+        ],
+        "medium": [
+          "rim_1_medium_white.svg",
+          "rim_1_medium_accent.svg"
+        ],
+        "high": [
+          "rim_1_high_white.svg",
+          "rim_1_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "rim_2",
+      "box": [
+        689,
+        164,
+        115,
+        164
+      ],
+      "kind": "rim",
+      "themes": {
+        "low": [
+          "rim_2_low_white.svg",
+          "rim_2_low_accent.svg"
+        ],
+        "medium": [
+          "rim_2_medium_white.svg",
+          "rim_2_medium_accent.svg"
+        ],
+        "high": [
+          "rim_2_high_white.svg",
+          "rim_2_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "rim_3",
+      "box": [
+        783,
+        74,
+        162,
+        111
+      ],
+      "kind": "rim",
+      "themes": {
+        "low": [
+          "rim_3_low_white.svg",
+          "rim_3_low_accent.svg"
+        ],
+        "medium": [
+          "rim_3_medium_white.svg",
+          "rim_3_medium_accent.svg"
+        ],
+        "high": [
+          "rim_3_high_white.svg",
+          "rim_3_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "rim_4",
+      "box": [
+        934,
+        61,
+        181,
+        41
+      ],
+      "kind": "rim",
+      "themes": {
+        "low": [
+          "rim_4_low_white.svg",
+          "rim_4_low_accent.svg"
+        ],
+        "medium": [
+          "rim_4_medium_white.svg",
+          "rim_4_medium_accent.svg"
+        ],
+        "high": [
+          "rim_4_high_white.svg",
+          "rim_4_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "rim_5",
+      "box": [
+        1104,
+        74,
+        162,
+        112
+      ],
+      "kind": "rim",
+      "themes": {
+        "low": [
+          "rim_5_low_white.svg",
+          "rim_5_low_accent.svg"
+        ],
+        "medium": [
+          "rim_5_medium_white.svg",
+          "rim_5_medium_accent.svg"
+        ],
+        "high": [
+          "rim_5_high_white.svg",
+          "rim_5_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "rim_6",
+      "box": [
+        1243,
+        162,
+        116,
+        167
+      ],
+      "kind": "rim",
+      "themes": {
+        "low": [
+          "rim_6_low_white.svg",
+          "rim_6_low_accent.svg"
+        ],
+        "medium": [
+          "rim_6_medium_white.svg",
+          "rim_6_medium_accent.svg"
+        ],
+        "high": [
+          "rim_6_high_white.svg",
+          "rim_6_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "rim_7",
+      "box": [
+        1311,
+        314,
+        57,
+        180
+      ],
+      "kind": "rim",
+      "themes": {
+        "low": [
+          "rim_7_low_white.svg",
+          "rim_7_low_accent.svg"
+        ],
+        "medium": [
+          "rim_7_medium_white.svg",
+          "rim_7_medium_accent.svg"
+        ],
+        "high": [
+          "rim_7_high_white.svg",
+          "rim_7_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "rim_8",
+      "box": [
+        1286,
+        481,
+        64,
+        69
+      ],
+      "kind": "rim",
+      "themes": {
+        "low": [
+          "rim_8_low_white.svg",
+          "rim_8_low_accent.svg"
+        ],
+        "medium": [
+          "rim_8_medium_white.svg",
+          "rim_8_medium_accent.svg"
+        ],
+        "high": [
+          "rim_8_high_white.svg",
+          "rim_8_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "rim_lower",
+      "box": [
+        727,
+        550,
+        593,
+        96
+      ],
+      "kind": "rim",
+      "themes": {
+        "low": [
+          "rim_lower_low_white.svg",
+          "rim_lower_low_accent.svg"
+        ],
+        "medium": [
+          "rim_lower_medium_white.svg",
+          "rim_lower_medium_accent.svg"
+        ],
+        "high": [
+          "rim_lower_high_white.svg",
+          "rim_lower_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "tick_00",
+      "box": [
+        755,
+        537,
+        30,
+        23
+      ],
+      "kind": "tick",
+      "file": "tick_00.svg"
+    },
+    {
+      "name": "tick_01",
+      "box": [
+        761,
+        527,
+        11,
+        9
+      ],
+      "kind": "tick",
+      "file": "tick_01.svg"
+    },
+    {
+      "name": "tick_02",
+      "box": [
+        754,
+        516,
+        12,
+        8
+      ],
+      "kind": "tick",
+      "file": "tick_02.svg"
+    },
+    {
+      "name": "tick_03",
+      "box": [
+        749,
+        502,
+        12,
+        9
+      ],
+      "kind": "tick",
+      "file": "tick_03.svg"
+    },
+    {
+      "name": "tick_04",
+      "box": [
+        744,
+        490,
+        11,
+        8
+      ],
+      "kind": "tick",
+      "file": "tick_04.svg"
+    },
+    {
+      "name": "tick_05",
+      "box": [
+        737,
+        476,
+        12,
+        9
+      ],
+      "kind": "tick",
+      "file": "tick_05.svg"
+    },
+    {
+      "name": "tick_06",
+      "box": [
+        733,
+        462,
+        12,
+        8
+      ],
+      "kind": "tick",
+      "file": "tick_06.svg"
+    },
+    {
+      "name": "tick_07",
+      "box": [
+        730,
+        448,
+        12,
+        8
+      ],
+      "kind": "tick",
+      "file": "tick_07.svg"
+    },
+    {
+      "name": "tick_08",
+      "box": [
+        727,
+        434,
+        12,
+        7
+      ],
+      "kind": "tick",
+      "file": "tick_08.svg"
+    },
+    {
+      "name": "tick_09",
+      "box": [
+        725,
+        420,
+        12,
+        7
+      ],
+      "kind": "tick",
+      "file": "tick_09.svg"
+    },
+    {
+      "name": "tick_10",
+      "box": [
+        709,
+        400,
+        32,
+        11
+      ],
+      "kind": "tick",
+      "file": "tick_10.svg"
+    },
+    {
+      "name": "tick_11",
+      "box": [
+        725,
+        387,
+        12,
+        6
+      ],
+      "kind": "tick",
+      "file": "tick_11.svg"
+    },
+    {
+      "name": "tick_12",
+      "box": [
+        725,
+        372,
+        12,
+        7
+      ],
+      "kind": "tick",
+      "file": "tick_12.svg"
+    },
+    {
+      "name": "tick_13",
+      "box": [
+        726,
+        358,
+        12,
+        7
+      ],
+      "kind": "tick",
+      "file": "tick_13.svg"
+    },
+    {
+      "name": "tick_14",
+      "box": [
+        729,
+        344,
+        12,
+        8
+      ],
+      "kind": "tick",
+      "file": "tick_14.svg"
+    },
+    {
+      "name": "tick_15",
+      "box": [
+        731,
+        329,
+        13,
+        9
+      ],
+      "kind": "tick",
+      "file": "tick_15.svg"
+    },
+    {
+      "name": "tick_16",
+      "box": [
+        735,
+        314,
+        11,
+        8
+      ],
+      "kind": "tick",
+      "file": "tick_16.svg"
+    },
+    {
+      "name": "tick_17",
+      "box": [
+        740,
+        301,
+        11,
+        8
+      ],
+      "kind": "tick",
+      "file": "tick_17.svg"
+    },
+    {
+      "name": "tick_18",
+      "box": [
+        744,
+        287,
+        12,
+        8
+      ],
+      "kind": "tick",
+      "file": "tick_18.svg"
+    },
+    {
+      "name": "tick_19",
+      "box": [
+        751,
+        275,
+        10,
+        8
+      ],
+      "kind": "tick",
+      "file": "tick_19.svg"
+    },
+    {
+      "name": "tick_20",
+      "box": [
+        742,
+        246,
+        30,
+        22
+      ],
+      "kind": "tick",
+      "file": "tick_20.svg"
+    },
+    {
+      "name": "tick_21",
+      "box": [
+        764,
+        240,
+        12,
+        9
+      ],
+      "kind": "tick",
+      "file": "tick_21.svg"
+    },
+    {
+      "name": "tick_22",
+      "box": [
+        773,
+        228,
+        11,
+        9
+      ],
+      "kind": "tick",
+      "file": "tick_22.svg"
+    },
+    {
+      "name": "tick_23",
+      "box": [
+        780,
+        217,
+        12,
+        11
+      ],
+      "kind": "tick",
+      "file": "tick_23.svg"
+    },
+    {
+      "name": "tick_24",
+      "box": [
+        791,
+        205,
+        10,
+        10
+      ],
+      "kind": "tick",
+      "file": "tick_24.svg"
+    },
+    {
+      "name": "tick_25",
+      "box": [
+        802,
+        193,
+        12,
+        12
+      ],
+      "kind": "tick",
+      "file": "tick_25.svg"
+    },
+    {
+      "name": "tick_26",
+      "box": [
+        813,
+        181,
+        11,
+        12
+      ],
+      "kind": "tick",
+      "file": "tick_26.svg"
+    },
+    {
+      "name": "tick_27",
+      "box": [
+        825,
+        169,
+        10,
+        11
+      ],
+      "kind": "tick",
+      "file": "tick_27.svg"
+    },
+    {
+      "name": "tick_28",
+      "box": [
+        837,
+        160,
+        11,
+        12
+      ],
+      "kind": "tick",
+      "file": "tick_28.svg"
+    },
+    {
+      "name": "tick_29",
+      "box": [
+        851,
+        152,
+        9,
+        11
+      ],
+      "kind": "tick",
+      "file": "tick_29.svg"
+    },
+    {
+      "name": "tick_30",
+      "box": [
+        860,
+        125,
+        22,
+        28
+      ],
+      "kind": "tick",
+      "file": "tick_30.svg"
+    },
+    {
+      "name": "tick_31",
+      "box": [
+        884,
+        130,
+        9,
+        11
+      ],
+      "kind": "tick",
+      "file": "tick_31.svg"
+    },
+    {
+      "name": "tick_32",
+      "box": [
+        899,
+        123,
+        8,
+        13
+      ],
+      "kind": "tick",
+      "file": "tick_32.svg"
+    },
+    {
+      "name": "tick_33",
+      "box": [
+        913,
+        116,
+        9,
+        13
+      ],
+      "kind": "tick",
+      "file": "tick_33.svg"
+    },
+    {
+      "name": "tick_34",
+      "box": [
+        928,
+        113,
+        9,
+        12
+      ],
+      "kind": "tick",
+      "file": "tick_34.svg"
+    },
+    {
+      "name": "tick_35",
+      "box": [
+        944,
+        107,
+        8,
+        13
+      ],
+      "kind": "tick",
+      "file": "tick_35.svg"
+    },
+    {
+      "name": "tick_36",
+      "box": [
+        959,
+        104,
+        8,
+        12
+      ],
+      "kind": "tick",
+      "file": "tick_36.svg"
+    },
+    {
+      "name": "tick_37",
+      "box": [
+        975,
+        100,
+        7,
+        13
+      ],
+      "kind": "tick",
+      "file": "tick_37.svg"
+    },
+    {
+      "name": "tick_38",
+      "box": [
+        990,
+        99,
+        7,
+        11
+      ],
+      "kind": "tick",
+      "file": "tick_38.svg"
+    },
+    {
+      "name": "tick_39",
+      "box": [
+        1002,
+        96,
+        7,
+        12
+      ],
+      "kind": "tick",
+      "file": "tick_39.svg"
+    },
+    {
+      "name": "tick_40",
+      "box": [
+        1019,
+        79,
+        11,
+        36
+      ],
+      "kind": "tick",
+      "file": "tick_40.svg"
+    },
+    {
+      "name": "tick_41",
+      "box": [
+        1039,
+        95,
+        6,
+        14
+      ],
+      "kind": "tick",
+      "file": "tick_41.svg"
+    },
+    {
+      "name": "tick_42",
+      "box": [
+        1053,
+        97,
+        6,
+        10
+      ],
+      "kind": "tick",
+      "file": "tick_42.svg"
+    },
+    {
+      "name": "tick_43",
+      "box": [
+        1067,
+        99,
+        7,
+        13
+      ],
+      "kind": "tick",
+      "file": "tick_43.svg"
+    },
+    {
+      "name": "tick_44",
+      "box": [
+        1083,
+        103,
+        7,
+        12
+      ],
+      "kind": "tick",
+      "file": "tick_44.svg"
+    },
+    {
+      "name": "tick_45",
+      "box": [
+        1097,
+        107,
+        9,
+        13
+      ],
+      "kind": "tick",
+      "file": "tick_45.svg"
+    },
+    {
+      "name": "tick_46",
+      "box": [
+        1112,
+        112,
+        9,
+        12
+      ],
+      "kind": "tick",
+      "file": "tick_46.svg"
+    },
+    {
+      "name": "tick_47",
+      "box": [
+        1129,
+        118,
+        9,
+        12
+      ],
+      "kind": "tick",
+      "file": "tick_47.svg"
+    },
+    {
+      "name": "tick_48",
+      "box": [
+        1143,
+        124,
+        8,
+        12
+      ],
+      "kind": "tick",
+      "file": "tick_48.svg"
+    },
+    {
+      "name": "tick_49",
+      "box": [
+        1155,
+        130,
+        9,
+        11
+      ],
+      "kind": "tick",
+      "file": "tick_49.svg"
+    },
+    {
+      "name": "tick_50",
+      "box": [
+        1167,
+        126,
+        22,
+        28
+      ],
+      "kind": "tick",
+      "file": "tick_50.svg"
+    },
+    {
+      "name": "tick_51",
+      "box": [
+        1189,
+        152,
+        9,
+        10
+      ],
+      "kind": "tick",
+      "file": "tick_51.svg"
+    },
+    {
+      "name": "tick_52",
+      "box": [
+        1200,
+        160,
+        9,
+        10
+      ],
+      "kind": "tick",
+      "file": "tick_52.svg"
+    },
+    {
+      "name": "tick_53",
+      "box": [
+        1211,
+        170,
+        11,
+        11
+      ],
+      "kind": "tick",
+      "file": "tick_53.svg"
+    },
+    {
+      "name": "tick_54",
+      "box": [
+        1224,
+        182,
+        11,
+        11
+      ],
+      "kind": "tick",
+      "file": "tick_54.svg"
+    },
+    {
+      "name": "tick_55",
+      "box": [
+        1235,
+        194,
+        11,
+        11
+      ],
+      "kind": "tick",
+      "file": "tick_55.svg"
+    },
+    {
+      "name": "tick_56",
+      "box": [
+        1247,
+        205,
+        10,
+        10
+      ],
+      "kind": "tick",
+      "file": "tick_56.svg"
+    },
+    {
+      "name": "tick_57",
+      "box": [
+        1255,
+        216,
+        11,
+        10
+      ],
+      "kind": "tick",
+      "file": "tick_57.svg"
+    },
+    {
+      "name": "tick_58",
+      "box": [
+        1264,
+        229,
+        11,
+        9
+      ],
+      "kind": "tick",
+      "file": "tick_58.svg"
+    },
+    {
+      "name": "tick_59",
+      "box": [
+        1271,
+        240,
+        11,
+        9
+      ],
+      "kind": "tick",
+      "file": "tick_59.svg"
+    },
+    {
+      "name": "tick_60",
+      "box": [
+        1277,
+        246,
+        30,
+        22
+      ],
+      "kind": "tick",
+      "file": "tick_60.svg"
+    },
+    {
+      "name": "tick_61",
+      "box": [
+        1288,
+        274,
+        11,
+        8
+      ],
+      "kind": "tick",
+      "file": "tick_61.svg"
+    },
+    {
+      "name": "tick_62",
+      "box": [
+        1293,
+        287,
+        11,
+        8
+      ],
+      "kind": "tick",
+      "file": "tick_62.svg"
+    },
+    {
+      "name": "tick_63",
+      "box": [
+        1297,
+        301,
+        12,
+        8
+      ],
+      "kind": "tick",
+      "file": "tick_63.svg"
+    },
+    {
+      "name": "tick_64",
+      "box": [
+        1301,
+        315,
+        12,
+        7
+      ],
+      "kind": "tick",
+      "file": "tick_64.svg"
+    },
+    {
+      "name": "tick_65",
+      "box": [
+        1305,
+        329,
+        13,
+        8
+      ],
+      "kind": "tick",
+      "file": "tick_65.svg"
+    },
+    {
+      "name": "tick_66",
+      "box": [
+        1308,
+        344,
+        12,
+        7
+      ],
+      "kind": "tick",
+      "file": "tick_66.svg"
+    },
+    {
+      "name": "tick_67",
+      "box": [
+        1310,
+        358,
+        12,
+        7
+      ],
+      "kind": "tick",
+      "file": "tick_67.svg"
+    },
+    {
+      "name": "tick_68",
+      "box": [
+        1311,
+        372,
+        12,
+        7
+      ],
+      "kind": "tick",
+      "file": "tick_68.svg"
+    },
+    {
+      "name": "tick_69",
+      "box": [
+        1313,
+        387,
+        11,
+        6
+      ],
+      "kind": "tick",
+      "file": "tick_69.svg"
+    },
+    {
+      "name": "tick_70",
+      "box": [
+        1306,
+        400,
+        33,
+        12
+      ],
+      "kind": "tick",
+      "themes": {
+        "low": [
+          "tick_70_low_white.svg",
+          "tick_70_low_accent.svg"
+        ],
+        "medium": [
+          "tick_70_medium_white.svg",
+          "tick_70_medium_accent.svg"
+        ],
+        "high": [
+          "tick_70_high_white.svg",
+          "tick_70_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "tick_71",
+      "box": [
+        1312,
+        420,
+        11,
+        7
+      ],
+      "kind": "tick",
+      "themes": {
+        "low": [
+          "tick_71_low_white.svg",
+          "tick_71_low_accent.svg"
+        ],
+        "medium": [
+          "tick_71_medium_white.svg",
+          "tick_71_medium_accent.svg"
+        ],
+        "high": [
+          "tick_71_high_white.svg",
+          "tick_71_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "tick_72",
+      "box": [
+        1310,
+        433,
+        11,
+        8
+      ],
+      "kind": "tick",
+      "themes": {
+        "low": [
+          "tick_72_low_white.svg",
+          "tick_72_low_accent.svg"
+        ],
+        "medium": [
+          "tick_72_medium_white.svg",
+          "tick_72_medium_accent.svg"
+        ],
+        "high": [
+          "tick_72_high_white.svg",
+          "tick_72_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "tick_73",
+      "box": [
+        1307,
+        447,
+        13,
+        8
+      ],
+      "kind": "tick",
+      "themes": {
+        "low": [
+          "tick_73_low_white.svg",
+          "tick_73_low_accent.svg"
+        ],
+        "medium": [
+          "tick_73_medium_white.svg",
+          "tick_73_medium_accent.svg"
+        ],
+        "high": [
+          "tick_73_high_white.svg",
+          "tick_73_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "tick_74",
+      "box": [
+        1303,
+        461,
+        13,
+        9
+      ],
+      "kind": "tick",
+      "themes": {
+        "low": [
+          "tick_74_low_white.svg",
+          "tick_74_low_accent.svg"
+        ],
+        "medium": [
+          "tick_74_medium_white.svg",
+          "tick_74_medium_accent.svg"
+        ],
+        "high": [
+          "tick_74_high_white.svg",
+          "tick_74_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "tick_75",
+      "box": [
+        1298,
+        475,
+        12,
+        10
+      ],
+      "kind": "tick",
+      "themes": {
+        "low": [
+          "tick_75_low_white.svg",
+          "tick_75_low_accent.svg"
+        ],
+        "medium": [
+          "tick_75_medium_white.svg",
+          "tick_75_medium_accent.svg"
+        ],
+        "high": [
+          "tick_75_high_white.svg",
+          "tick_75_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "tick_76",
+      "box": [
+        1294,
+        490,
+        10,
+        8
+      ],
+      "kind": "tick",
+      "themes": {
+        "low": [
+          "tick_76_low_white.svg",
+          "tick_76_low_accent.svg"
+        ],
+        "medium": [
+          "tick_76_medium_white.svg",
+          "tick_76_medium_accent.svg"
+        ],
+        "high": [
+          "tick_76_high_white.svg",
+          "tick_76_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "tick_77",
+      "box": [
+        1287,
+        502,
+        12,
+        9
+      ],
+      "kind": "tick",
+      "themes": {
+        "low": [
+          "tick_77_low_white.svg",
+          "tick_77_low_accent.svg"
+        ],
+        "medium": [
+          "tick_77_medium_white.svg",
+          "tick_77_medium_accent.svg"
+        ],
+        "high": [
+          "tick_77_high_white.svg",
+          "tick_77_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "tick_78",
+      "box": [
+        1282,
+        515,
+        12,
+        9
+      ],
+      "kind": "tick",
+      "themes": {
+        "low": [
+          "tick_78_low_white.svg",
+          "tick_78_low_accent.svg"
+        ],
+        "medium": [
+          "tick_78_medium_white.svg",
+          "tick_78_medium_accent.svg"
+        ],
+        "high": [
+          "tick_78_high_white.svg",
+          "tick_78_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "tick_79",
+      "box": [
+        1275,
+        527,
+        12,
+        9
+      ],
+      "kind": "tick",
+      "themes": {
+        "low": [
+          "tick_79_low_white.svg",
+          "tick_79_low_accent.svg"
+        ],
+        "medium": [
+          "tick_79_medium_white.svg",
+          "tick_79_medium_accent.svg"
+        ],
+        "high": [
+          "tick_79_high_white.svg",
+          "tick_79_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "tick_80",
+      "box": [
+        1263,
+        536,
+        30,
+        25
+      ],
+      "kind": "tick",
+      "themes": {
+        "low": [
+          "tick_80_low_white.svg",
+          "tick_80_low_accent.svg"
+        ],
+        "medium": [
+          "tick_80_medium_white.svg",
+          "tick_80_medium_accent.svg"
+        ],
+        "high": [
+          "tick_80_high_white.svg",
+          "tick_80_high_accent.svg"
+        ]
+      }
+    },
+    {
+      "name": "tach_label_0",
+      "box": [
+        794,
+        506,
+        35,
+        40
+      ],
+      "kind": "tach_label",
+      "file": "tach_label_0.svg"
+    },
+    {
+      "name": "tach_label_1",
+      "box": [
+        757,
+        383,
+        34,
+        42
+      ],
+      "kind": "tach_label",
+      "file": "tach_label_1.svg"
+    },
+    {
+      "name": "tach_label_2",
+      "box": [
+        782,
+        265,
+        36,
+        41
+      ],
+      "kind": "tach_label",
+      "file": "tach_label_2.svg"
+    },
+    {
+      "name": "tach_label_3",
+      "box": [
+        877,
+        167,
+        36,
+        42
+      ],
+      "kind": "tach_label",
+      "file": "tach_label_3.svg"
+    },
+    {
+      "name": "tach_label_4",
+      "box": [
+        1005,
+        125,
+        39,
+        43
+      ],
+      "kind": "tach_label",
+      "file": "tach_label_4.svg"
+    },
+    {
+      "name": "tach_label_5",
+      "box": [
+        1135,
+        167,
+        36,
+        42
+      ],
+      "kind": "tach_label",
+      "file": "tach_label_5.svg"
+    },
+    {
+      "name": "tach_label_6",
+      "box": [
+        1229,
+        264,
+        36,
+        42
+      ],
+      "kind": "tach_label",
+      "file": "tach_label_6.svg"
+    },
+    {
+      "name": "tach_label_7",
+      "box": [
+        1253,
+        383,
+        35,
+        42
+      ],
+      "kind": "tach_label",
+      "file": "tach_label_7.svg"
+    },
+    {
+      "name": "tach_label_8",
+      "box": [
+        1220,
+        506,
+        36,
+        41
+      ],
+      "kind": "tach_label",
+      "file": "tach_label_8.svg"
+    },
+    {
+      "name": "seatbelt",
+      "box": [
+        679,
+        139,
+        38,
+        45
+      ],
+      "kind": "symbol",
+      "file": "seatbelt.svg"
+    },
+    {
+      "name": "airbag",
+      "box": [
+        634,
+        202,
+        47,
+        46
+      ],
+      "kind": "symbol",
+      "file": "airbag.svg"
+    },
+    {
+      "name": "battery",
+      "box": [
+        607,
+        267,
+        47,
+        33
+      ],
+      "kind": "symbol",
+      "file": "battery.svg"
+    },
+    {
+      "name": "engine",
+      "box": [
+        590,
+        324,
+        53,
+        39
+      ],
+      "kind": "symbol",
+      "file": "engine.svg"
+    },
+    {
+      "name": "service",
+      "box": [
+        590,
+        378,
+        50,
+        46
+      ],
+      "kind": "symbol",
+      "file": "service.svg"
+    },
+    {
+      "name": "abs",
+      "box": [
+        593,
+        433,
+        56,
+        50
+      ],
+      "kind": "symbol",
+      "file": "abs.svg"
+    },
+    {
+      "name": "brake",
+      "box": [
+        609,
+        488,
+        55,
+        50
+      ],
+      "kind": "symbol",
+      "file": "brake.svg"
+    },
+    {
+      "name": "steering",
+      "box": [
+        637,
+        544,
+        49,
+        46
+      ],
+      "kind": "symbol",
+      "file": "steering.svg"
+    },
+    {
+      "name": "doors",
+      "box": [
+        686,
+        589,
+        43,
+        53
+      ],
+      "kind": "symbol",
+      "file": "doors.svg"
+    },
+    {
+      "name": "brake_aux",
+      "box": [
+        739,
+        605,
+        42,
+        36
+      ],
+      "kind": "symbol",
+      "file": "brake_aux.svg"
+    },
+    {
+      "name": "headlight",
+      "box": [
+        893,
+        554,
+        44,
+        43
+      ],
+      "kind": "symbol",
+      "file": "headlight.svg"
+    },
+    {
+      "name": "position_light",
+      "box": [
+        969,
+        553,
+        43,
+        43
+      ],
+      "kind": "symbol",
+      "file": "position_light.svg"
+    },
+    {
+      "name": "fog_front",
+      "box": [
+        1040,
+        553,
+        42,
+        43
+      ],
+      "kind": "symbol",
+      "file": "fog_front.svg"
+    },
+    {
+      "name": "fog_rear",
+      "box": [
+        1114,
+        553,
+        44,
+        43
+      ],
+      "kind": "symbol",
+      "file": "fog_rear.svg"
+    },
+    {
+      "name": "gear",
+      "box": [
+        1267,
+        601,
+        42,
+        41
+      ],
+      "kind": "symbol",
+      "file": "gear.svg"
+    },
+    {
+      "name": "reverse",
+      "box": [
+        1316,
+        594,
+        48,
+        45
+      ],
+      "kind": "symbol",
+      "file": "reverse.svg"
+    },
+    {
+      "name": "temperature_warning",
+      "box": [
+        1371,
+        203,
+        44,
+        43
+      ],
+      "kind": "symbol",
+      "file": "temperature_warning.svg"
+    },
+    {
+      "name": "oil_pressure",
+      "box": [
+        1389,
+        268,
+        58,
+        36
+      ],
+      "kind": "symbol",
+      "file": "oil_pressure.svg"
+    },
+    {
+      "name": "oil_level",
+      "box": [
+        1402,
+        325,
+        59,
+        36
+      ],
+      "kind": "symbol",
+      "file": "oil_level.svg"
+    },
+    {
+      "name": "fuel_warning",
+      "box": [
+        1412,
+        378,
+        44,
+        46
+      ],
+      "kind": "symbol",
+      "file": "fuel_warning.svg"
+    },
+    {
+      "name": "tyre",
+      "box": [
+        1400,
+        433,
+        56,
+        51
+      ],
+      "kind": "symbol",
+      "file": "tyre.svg"
+    },
+    {
+      "name": "cruise",
+      "box": [
+        1382,
+        491,
+        54,
+        47
+      ],
+      "kind": "symbol",
+      "file": "cruise.svg"
+    },
+    {
+      "name": "parking",
+      "box": [
+        1361,
+        543,
+        53,
+        47
+      ],
+      "kind": "symbol",
+      "file": "parking.svg"
+    },
+    {
+      "name": "fuel_pump",
+      "box": [
+        216,
+        333,
+        67,
+        80
+      ],
+      "kind": "symbol",
+      "file": "fuel_pump.svg"
+    },
+    {
+      "name": "coolant",
+      "box": [
+        1592,
+        330,
+        91,
+        85
+      ],
+      "kind": "symbol",
+      "file": "coolant.svg"
+    },
+    {
+      "name": "fuel_caption",
+      "box": [
+        320,
+        334,
+        132,
+        30
+      ],
+      "kind": "caption",
+      "file": "fuel_caption.svg"
+    },
+    {
+      "name": "coolant_caption",
+      "box": [
+        1713,
+        333,
+        51,
+        32
+      ],
+      "kind": "caption",
+      "file": "coolant_caption.svg"
+    },
+    {
+      "name": "speed_unit",
+      "box": [
+        976,
+        461,
+        99,
+        35
+      ],
+      "kind": "caption",
+      "file": "speed_unit.svg"
+    },
+    {
+      "name": "fuel_unit",
+      "box": [
+        389,
+        379,
+        36,
+        38
+      ],
+      "kind": "caption",
+      "file": "fuel_unit.svg"
+    },
+    {
+      "name": "coolant_unit",
+      "box": [
+        1784,
+        376,
+        49,
+        43
+      ],
+      "kind": "caption",
+      "file": "coolant_unit.svg"
+    },
+    {
+      "name": "track_caption",
+      "box": [
+        916,
+        598,
+        215,
+        36
+      ],
+      "kind": "caption",
+      "file": "track_caption.svg"
+    },
+    {
+      "name": "light_separator_950",
+      "box": [
+        948,
+        551,
+        5,
+        44
+      ],
+      "kind": "separator",
+      "file": "light_separator_950.svg"
+    },
+    {
+      "name": "light_separator_1025",
+      "box": [
+        1023,
+        551,
+        5,
+        44
+      ],
+      "kind": "separator",
+      "file": "light_separator_1025.svg"
+    },
+    {
+      "name": "light_separator_1098",
+      "box": [
+        1096,
+        551,
+        5,
+        44
+      ],
+      "kind": "separator",
+      "file": "light_separator_1098.svg"
+    }
+  ],
+  "art": {
+    "low": {
+      "character": "character_low_v5_clean.png",
+      "planet": "planet_low.png"
+    },
+    "medium": {
+      "character": "character_medium_v5_clean.png",
+      "planet": "planet_medium.png"
+    },
+    "high": {
+      "character": "character_high_v5_clean.png",
+      "planet": "planet_high.png"
+    }
+  },
+  "art_layout": {
+    "character": {
+      "box": [700, 55, 655, 460],
+      "opacity": 0.72,
+      "bottom_fade": 0.3333333333333333
+    }
+  },
+  "digits": {
+    "speed": {
+      "7": {
+        "file": "digit_speed_7.svg",
+        "box": [
+          957,
+          360,
+          66,
+          96
+        ],
+        "ink": [
+          3,
+          6,
+          60,
+          84
+        ]
+      },
+      "2": {
+        "file": "digit_speed_2.svg",
+        "box": [
+          1023,
+          360,
+          72,
+          96
+        ],
+        "ink": [
+          6,
+          5,
+          59,
+          86
+        ]
+      }
+    },
+    "fuel": {
+      "7": {
+        "file": "digit_fuel_7.svg",
+        "box": [
+          324,
+          369,
+          31,
+          47
+        ],
+        "ink": [
+          3,
+          4,
+          25,
+          39
+        ]
+      },
+      "3": {
+        "file": "digit_fuel_3.svg",
+        "box": [
+          355,
+          369,
+          33,
+          47
+        ],
+        "ink": [
+          4,
+          3,
+          25,
+          40
+        ]
+      }
+    },
+    "coolant": {
+      "8": {
+        "file": "digit_coolant_8.svg",
+        "box": [
+          1711,
+          371,
+          34,
+          49
+        ],
+        "ink": [
+          5,
+          4,
+          27,
+          40
+        ]
+      },
+      "9": {
+        "file": "digit_coolant_9.svg",
+        "box": [
+          1746,
+          371,
+          33,
+          49
+        ],
+        "ink": [
+          3,
+          4,
+          26,
+          40
+        ]
+      }
+    }
+  },
+  "fallback_digits": {
+    "0": {
+      "file": "digit_outline_0.svg",
+      "box": [
+        794,
+        506,
+        35,
+        40
+      ]
+    },
+    "1": {
+      "file": "digit_outline_1.svg",
+      "box": [
+        757,
+        383,
+        34,
+        42
+      ]
+    },
+    "2": {
+      "file": "digit_outline_2.svg",
+      "box": [
+        782,
+        265,
+        36,
+        41
+      ]
+    },
+    "3": {
+      "file": "digit_outline_3.svg",
+      "box": [
+        877,
+        167,
+        36,
+        42
+      ]
+    },
+    "4": {
+      "file": "digit_outline_4.svg",
+      "box": [
+        1005,
+        125,
+        39,
+        43
+      ]
+    },
+    "5": {
+      "file": "digit_outline_5.svg",
+      "box": [
+        1135,
+        167,
+        36,
+        42
+      ]
+    },
+    "6": {
+      "file": "digit_outline_6.svg",
+      "box": [
+        1229,
+        264,
+        36,
+        42
+      ]
+    },
+    "7": {
+      "file": "digit_outline_7.svg",
+      "box": [
+        1253,
+        383,
+        35,
+        42
+      ]
+    },
+    "8": {
+      "file": "digit_outline_8.svg",
+      "box": [
+        1220,
+        506,
+        36,
+        41
+      ]
+    },
+    "9": {
+      "file": "digit_outline_9.svg",
+      "box": [
+        1746,
+        371,
+        33,
+        49
+      ]
+    }
+  }
+}

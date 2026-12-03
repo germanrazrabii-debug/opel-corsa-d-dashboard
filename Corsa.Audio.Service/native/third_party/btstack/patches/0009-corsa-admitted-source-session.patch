@@ -1,0 +1,223 @@
+diff --git a/example/a2dp_sink_demo.c b/example/a2dp_sink_demo.c
+index 1278095..0000000 100644
+--- a/example/a2dp_sink_demo.c
++++ b/example/a2dp_sink_demo.c
+@@ -292,6 +292,50 @@ static struct {
+     uint8_t correlation_id[16];
+     uint32_t sequence;
+ } corsa_pending_pairing;
++static bool corsa_owner_configured;
++static bd_addr_t corsa_owner_address;
++static bool corsa_session_active;
++static bd_addr_t corsa_session_address;
++static uint32_t corsa_session_generation;
++static bool corsa_pending_owner;
++static bd_addr_t corsa_pending_owner_address;
++
++static bool corsa_address_is_zero(const bd_addr_t address){
++    static const bd_addr_t zero_address = { 0, 0, 0, 0, 0, 0 };
++    return memcmp(address, zero_address, sizeof(bd_addr_t)) == 0;
++}
++
++static void corsa_emit_a2dp_state(const char * state, const bd_addr_t address, bool admitted, uint32_t generation, const char * reason){
++    char json[256];
++    snprintf(json, sizeof(json), "{\"connection\":\"a2dp\",\"state\":\"%s\",\"address\":\"%s\",\"admitted\":%s,\"generation\":%"PRIu32",\"reason\":\"%s\"}",
++        state, bd_addr_to_str(address), admitted ? "true" : "false", generation, reason);
++    corsa_worker_bridge_emit_state(json);
++}
++
++static void corsa_candidate_rejected(const bd_addr_t address, const char * reason){
++    printf("A2DP  Sink      : candidate_rejected %s (%s)\n", bd_addr_to_str(address), reason);
++    corsa_emit_a2dp_state("disconnected", address, false, 0, reason);
++}
++
++static void corsa_release_active_session(const char * reason){
++    if (!corsa_session_active) return;
++    // A stack callback with 00:00:00:00:00:00 is never allowed to clear a real source.
++    if (corsa_address_is_zero(corsa_session_address)) return;
++    corsa_emit_a2dp_state("disconnected", corsa_session_address, true, corsa_session_generation, reason);
++    corsa_session_active = false;
++}
++
++// Reject a competing inbound ACL link before BTstack creates its shared A2DP/AVRCP
++// connection state.  Disconnecting after HCI_EVENT_CONNECTION_COMPLETE can tear down
++// the active Owner profile as collateral damage on this single-profile sink demo.
++static int corsa_classic_connection_filter(bd_addr_t address, hci_link_type_t link_type){
++    if (link_type != HCI_LINK_TYPE_ACL) return 1;
++    if (!corsa_session_active || !corsa_owner_configured) return 1;
++    if (memcmp(corsa_session_address, corsa_owner_address, sizeof(bd_addr_t)) != 0) return 1;
++    if (memcmp(address, corsa_session_address, sizeof(bd_addr_t)) == 0) return 1;
++    corsa_candidate_rejected(address, "owner_active");
++    return 0;
++}
+ 
+ static void corsa_complete(corsa_pending_command_t * pending, uint8_t status){
+     if (pending->kind == CORSA_PENDING_NONE) return;
+@@ -423,8 +470,9 @@ static int setup_demo(void){
+     //   up and starts talking to a Bluetooth module.
+     gap_set_local_name("A2DP Sink Demo 00:00:00:00:00:00");
+ 
+-    // Discoverability is disabled until the service sends an explicit command.
+-    gap_discoverable_control(0);
++    // The car audio endpoint remains visible; admission is enforced per source.
++    gap_discoverable_control(1);
++    gap_register_classic_connection_filter(corsa_classic_connection_filter);
+ 
+     // - Set Class of Device - Service Class: Audio + Rendering, Major Device Class: Audio, Minor: Headphone
+     gap_set_class_of_device(0x240400);
+@@ -628,6 +660,9 @@ static int read_sbc_header(uint8_t * packet, int size, int * offset, avdtp_sbc_c
+ 
+ static void handle_l2cap_media_data_packet(uint8_t seid, uint8_t *packet, uint16_t size){
+     UNUSED(seid);
++    // A late media packet from a released or rejected candidate must never
++    // reach the shared PCM decoder.
++    if (!corsa_session_active) return;
+     int pos = 0;
+      
+     avdtp_media_packet_header_t media_header;
+@@ -760,6 +808,25 @@ static void hci_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *p
+ 
+     bd_addr_t address;
+     switch (hci_event_packet_get_type(packet)){
++        case HCI_EVENT_CONNECTION_COMPLETE:
++            if (hci_event_connection_complete_get_status(packet) != ERROR_CODE_SUCCESS) break;
++            hci_event_connection_complete_get_bd_addr(packet, address);
++            if (corsa_session_active && memcmp(address, corsa_session_address, sizeof(bd_addr_t)) != 0){
++                if (!corsa_owner_configured || memcmp(corsa_session_address, corsa_owner_address, sizeof(bd_addr_t)) != 0){
++                    memcpy(corsa_pending_owner_address, address, sizeof(bd_addr_t));
++                    corsa_pending_owner = true;
++                    printf("A2DP  Sink      : Source handover requested by %s\n", bd_addr_to_str(address));
++                    media_processing_pause();
++                    if (a2dp_sink_demo_avrcp_connection.avrcp_cid != 0) avrcp_disconnect(a2dp_sink_demo_avrcp_connection.avrcp_cid);
++                    if (a2dp_sink_demo_a2dp_connection.a2dp_cid != 0) a2dp_sink_disconnect(a2dp_sink_demo_a2dp_connection.a2dp_cid);
++                } else {
++                    // Inbound contenders are refused by corsa_classic_connection_filter
++                    // before this event. Never issue a late ACL disconnect here: it can
++                    // release the single shared Owner A2DP/AVRCP profile.
++                    corsa_candidate_rejected(address, "candidate_rejected");
++                }
++            }
++            break;
+         case HCI_EVENT_PIN_CODE_REQUEST:
+             // inform about legacy pairing with pin code - should only happen before Core v2.1
+             printf("Pin code request for Legacy Pairing received -> abort pairing'\n");
+@@ -1200,15 +1253,28 @@ static void corsa_worker_command_handler(uint16_t type, const uint8_t * payload,
+     }
+ 
+     if (corsa_operation_is(json, "discoverability") || corsa_operation_is(json, "discoverability/set")){
+-        int enabled = corsa_json_bool(json, "enabled", 0);
+-        gap_discoverable_control((uint8_t) enabled);
+-        corsa_worker_bridge_emit_state(enabled
+-            ? "{\"capability\":\"discoverability\",\"available\":true,\"enabled\":true}"
+-            : "{\"capability\":\"discoverability\",\"available\":true,\"enabled\":false}");
++        gap_discoverable_control(1);
++        corsa_worker_bridge_emit_state("{\"capability\":\"discoverability\",\"available\":true,\"enabled\":true}");
+         corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"succeeded\",\"completion\":\"discoverability_updated\"}");
+         return;
+     }
+ 
++    if (corsa_operation_is(json, "policy/owner")){
++        char * address = strstr(json, "\"address\":\"");
++        if (address == NULL){
++            corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"failed\",\"error\":\"address_required\"}");
++            return;
++        }
++        address += strlen("\"address\":\"");
++        if (sscanf_bd_addr(address, corsa_owner_address) == 0){
++            corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"failed\",\"error\":\"invalid_address\"}");
++            return;
++        }
++        corsa_owner_configured = true;
++        corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"succeeded\",\"completion\":\"owner_policy_updated\"}");
++        return;
++    }
++
+     if (corsa_operation_is(json, "devices/connect") || corsa_operation_is(json, "a2dp/connect")){
+         char * address = strstr(json, "\"address\":\"");
+         if (address == NULL){
+@@ -1421,6 +1487,25 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+                 break;
+             }
+ 
++            {
++                bd_addr_t incoming_address;
++                uint16_t incoming_cid = a2dp_subevent_stream_established_get_a2dp_cid(packet);
++                a2dp_subevent_stream_established_get_bd_addr(packet, incoming_address);
++                if (corsa_session_active && memcmp(incoming_address, corsa_session_address, sizeof(bd_addr_t)) != 0){
++                    a2dp_sink_disconnect(incoming_cid);
++                    corsa_candidate_rejected(incoming_address, corsa_pending_owner ? "handover_waiting_release" : "candidate_rejected");
++                    break;
++                }
++                if (corsa_pending_owner && memcmp(incoming_address, corsa_pending_owner_address, sizeof(bd_addr_t)) != 0){
++                    a2dp_sink_disconnect(incoming_cid);
++                    corsa_candidate_rejected(incoming_address, "candidate_rejected");
++                    break;
++                }
++                memcpy(corsa_session_address, incoming_address, sizeof(bd_addr_t));
++                corsa_session_active = true;
++                corsa_pending_owner = false;
++                corsa_session_generation++;
++            }
+             a2dp_subevent_stream_established_get_bd_addr(packet, a2dp_conn->addr);
+             a2dp_conn->a2dp_cid = a2dp_subevent_stream_established_get_a2dp_cid(packet);
+             a2dp_conn->a2dp_local_seid = a2dp_subevent_stream_established_get_local_seid(packet);
+@@ -1432,11 +1517,7 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+             // use address for outgoing connections
+             memcpy(device_addr, a2dp_conn->addr, 6);
+ #endif
+-            {
+-                char json[112];
+-                snprintf(json, sizeof(json), "{\"connection\":\"a2dp\",\"state\":\"connected\",\"address\":\"%s\"}", bd_addr_to_str(a2dp_conn->addr));
+-                corsa_worker_bridge_emit_state(json);
+-            }
++            corsa_emit_a2dp_state("connected", corsa_session_address, true, corsa_session_generation, "admitted");
+             corsa_complete(&corsa_a2dp_pending, ERROR_CODE_SUCCESS);
+             break;
+         
+@@ -1448,6 +1529,7 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+ #endif
+         case A2DP_SUBEVENT_STREAM_STARTED:
+             printf("A2DP  Sink      : Stream started\n");
++            if (!corsa_session_active || a2dp_subevent_stream_started_get_a2dp_cid(packet) != a2dp_conn->a2dp_cid) break;
+             a2dp_conn->stream_state = STREAM_STATE_PLAYING;
+             corsa_worker_bridge_emit_media("{\"playback\":\"playing\"}");
+             if (a2dp_conn->sbc_configuration.reconfigure){
+@@ -1460,6 +1542,7 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+         
+         case A2DP_SUBEVENT_STREAM_SUSPENDED:
+             printf("A2DP  Sink      : Stream paused\n");
++            if (!corsa_session_active || a2dp_subevent_stream_suspended_get_a2dp_cid(packet) != a2dp_conn->a2dp_cid) break;
+             a2dp_conn->stream_state = STREAM_STATE_PAUSED;
+             corsa_worker_bridge_emit_media("{\"playback\":\"paused\"}");
+             media_processing_pause();
+@@ -1467,12 +1550,9 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+         
+         case A2DP_SUBEVENT_STREAM_RELEASED:
+             printf("A2DP  Sink      : Stream released\n");
++            if (!corsa_session_active || a2dp_subevent_stream_released_get_a2dp_cid(packet) != a2dp_conn->a2dp_cid) break;
+             a2dp_conn->stream_state = STREAM_STATE_CLOSED;
+-            {
+-                char json[112];
+-                snprintf(json, sizeof(json), "{\"connection\":\"a2dp\",\"state\":\"disconnected\",\"address\":\"%s\"}", bd_addr_to_str(a2dp_conn->addr));
+-                corsa_worker_bridge_emit_state(json);
+-            }
++            corsa_release_active_session("stream_released");
+             if (corsa_a2dp_pending.kind != CORSA_PENDING_A2DP_RECONNECT){
+                 corsa_complete(&corsa_a2dp_pending, ERROR_CODE_SUCCESS);
+             }
+@@ -1481,13 +1561,10 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+         
+         case A2DP_SUBEVENT_SIGNALING_CONNECTION_RELEASED:
+             printf("A2DP  Sink      : Signaling connection released\n");
++            if (!corsa_session_active || a2dp_subevent_signaling_connection_released_get_a2dp_cid(packet) != a2dp_conn->a2dp_cid) break;
+             a2dp_conn->a2dp_cid = 0;
+             media_processing_close();
+-            {
+-                char json[112];
+-                snprintf(json, sizeof(json), "{\"connection\":\"a2dp\",\"state\":\"disconnected\",\"address\":\"%s\"}", bd_addr_to_str(a2dp_conn->addr));
+-                corsa_worker_bridge_emit_state(json);
+-            }
++            corsa_release_active_session("signaling_released");
+             if (corsa_a2dp_pending.kind == CORSA_PENDING_A2DP_RECONNECT){
+                 corsa_a2dp_pending.kind = CORSA_PENDING_A2DP_CONNECT;
+                 status = a2dp_sink_establish_stream(device_addr, &a2dp_conn->a2dp_cid);

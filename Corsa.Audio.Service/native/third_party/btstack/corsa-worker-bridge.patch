@@ -1,0 +1,39 @@
+diff --git a/port/windows-winusb/CMakeLists.txt b/port/windows-winusb/CMakeLists.txt
+--- a/port/windows-winusb/CMakeLists.txt
++++ b/port/windows-winusb/CMakeLists.txt
+@@ -54,7 +54,7 @@ file(GLOB SOURCES_WINDOWS   "../../platform/windows/*.c")
+ file(GLOB SOURCES_ZEPHYR    "../../chipset/zephyr/*.c")
+ file(GLOB SOURCES_REALTEK   "../../chipset/realtek/*.c")
+ file(GLOB SOURCES_LC3_GOOGLE "../../3rd-party/lc3-google/src/*.c")
+-file(GLOB SOURCES_PORT      "main.c" "../../platform/posix/btstack_audio_portaudio.c")
++file(GLOB SOURCES_PORT      "main.c" "corsa_worker_bridge.c" "worker_frame.c" "../../platform/posix/btstack_audio_portaudio.c")
+ file(GLOB SOURCES_YXML      "../../3rd-party/yxml/yxml.c")
+ 
+ file(GLOB SOURCES_BLE_OFF "../../src/ble/le_device_db_memory.c")
+diff --git a/port/windows-winusb/main.c b/port/windows-winusb/main.c
+--- a/port/windows-winusb/main.c
++++ b/port/windows-winusb/main.c
+@@ -68,6 +68,7 @@
+ #include "hci_transport.h"
+ #include "hci_transport_usb.h"
+ #include "btstack_chipset_realtek.h"
++#include "corsa_worker_bridge.h"
+ 
+ int btstack_main(int argc, const char * argv[]);
+ 
+@@ -89,6 +90,7 @@ static void packet_handler (uint8_t packet_type, uint16_t channel, uint8_t *pac
+         case HCI_STATE_WORKING:
+             gap_local_bd_addr(local_addr);
+             printf("BTstack up and running on %s.\n", bd_addr_to_str(local_addr));
++            corsa_worker_bridge_emit_ready();
+             btstack_strcpy(tlv_db_path, sizeof(tlv_db_path), TLV_DB_PATH_PREFIX);
+             btstack_strcat(tlv_db_path, sizeof(tlv_db_path), bd_addr_to_str_with_delimiter(local_addr, '-'));
+             btstack_strcat(tlv_db_path, sizeof(tlv_db_path), TLV_DB_PATH_POSTFIX);
+@@ -133,6 +135,7 @@ int main(int argc, const char * argv[]){
+ 
+    printf("BTstack/windows-winusb booting up\n");
+ 
++    if (corsa_worker_bridge_init(argc, argv) != 0) return 2;
+     /// GET STARTED with BTstack ///
+     btstack_memory_init();
+     btstack_run_loop_init(btstack_run_loop_windows_get_instance());

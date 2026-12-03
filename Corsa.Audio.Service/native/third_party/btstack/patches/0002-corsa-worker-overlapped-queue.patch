@@ -1,0 +1,195 @@
+diff --git a/port/windows-winusb/corsa_worker_bridge.c b/port/windows-winusb/corsa_worker_bridge.c
+--- a/port/windows-winusb/corsa_worker_bridge.c
++++ b/port/windows-winusb/corsa_worker_bridge.c
+@@ -7,7 +7,7 @@
+ #include <string.h>
+ 
+ enum { CORSA_WORKER_READY = 1, CORSA_WORKER_STATE = 2, CORSA_WORKER_MEDIA = 3, CORSA_WORKER_COMMAND = 4, CORSA_WORKER_COMMAND_RESULT = 5, CORSA_WORKER_ERROR = 6, CORSA_WORKER_SHUTDOWN = 7, CORSA_WORKER_HEARTBEAT = 8, CORSA_WORKER_PAIRING = 9 };
+-enum { CORSA_QUEUE_CAPACITY = 32, CORSA_COMMAND_MAX_BYTES = 2048, CORSA_READ_BUFFER_BYTES = 8192 };
++enum { CORSA_QUEUE_CAPACITY = 32, CORSA_COMMAND_MAX_BYTES = 2048, CORSA_READ_BUFFER_BYTES = 8192, CORSA_OUTBOUND_CAPACITY = 64, CORSA_OUTBOUND_MAX_BYTES = 4096, CORSA_WRITER_WAIT_MS = 5000 };
+ 
+ typedef struct corsa_command {
+     uint16_t type;
+@@ -16,33 +16,119 @@ typedef struct corsa_command {
+     uint8_t payload[CORSA_COMMAND_MAX_BYTES];
+ } corsa_command_t;
+ 
++typedef struct corsa_outbound {
++    uint16_t type;
++    size_t length;
++    uint8_t frame[CORSA_OUTBOUND_MAX_BYTES];
++} corsa_outbound_t;
++
+ static HANDLE corsa_pipe = INVALID_HANDLE_VALUE;
+ static HANDLE corsa_reader_thread;
+-static CRITICAL_SECTION corsa_write_lock;
++static HANDLE corsa_writer_thread;
++static HANDLE corsa_writer_event;
+ static CRITICAL_SECTION corsa_queue_lock;
++static CRITICAL_SECTION corsa_outbound_lock;
+ static corsa_command_t corsa_queue[CORSA_QUEUE_CAPACITY];
+ static uint8_t corsa_queue_read;
+ static uint8_t corsa_queue_write;
+ static uint8_t corsa_queue_count;
++static corsa_outbound_t corsa_outbound[CORSA_OUTBOUND_CAPACITY];
++static uint8_t corsa_outbound_count;
+ static corsa_worker_command_handler_t corsa_command_handler;
+ static btstack_context_callback_registration_t corsa_dispatch_registration;
+ static btstack_timer_source_t corsa_heartbeat_timer;
+ 
++static int corsa_outbound_is_protected(uint16_t type){ return type == CORSA_WORKER_COMMAND_RESULT || type == CORSA_WORKER_ERROR; }
++
++static int corsa_outbound_discard_first_nonprotected(void){
++    uint8_t index;
++    for (index = 0U; index < corsa_outbound_count; ++index){
++        if (!corsa_outbound_is_protected(corsa_outbound[index].type)){
++            memmove(&corsa_outbound[index], &corsa_outbound[index + 1U], sizeof(corsa_outbound[0]) * (corsa_outbound_count - index - 1U));
++            corsa_outbound_count--;
++            return 1;
++        }
++    }
++    return 0;
++}
++
++static void corsa_worker_bridge_disconnect(void){
++    HANDLE pipe = corsa_pipe;
++    corsa_pipe = INVALID_HANDLE_VALUE;
++    if (pipe != INVALID_HANDLE_VALUE){
++        CancelIoEx(pipe, NULL);
++        CloseHandle(pipe);
++    }
++    if (corsa_writer_event != NULL) SetEvent(corsa_writer_event);
++}
++
+ static void corsa_worker_bridge_emit(uint16_t type, const uint8_t correlation_id[16], const char * json){
+     uint8_t frame[4096];
+     uint8_t correlation[16] = { 0 };
+     size_t written = 0;
+-    DWORD transferred = 0;
+     uint32_t length = json == NULL ? 0U : (uint32_t) strlen(json);
+     if (correlation_id != NULL) memcpy(correlation, correlation_id, sizeof(correlation));
+     if (corsa_pipe == INVALID_HANDLE_VALUE) return;
+     if (worker_frame_encode(type, correlation, (const uint8_t *) json, length, frame, sizeof(frame), &written) != 0) return;
+-    EnterCriticalSection(&corsa_write_lock);
+-    if (!WriteFile(corsa_pipe, frame, (DWORD) written, &transferred, NULL) || transferred != written){
+-        CloseHandle(corsa_pipe);
+-        corsa_pipe = INVALID_HANDLE_VALUE;
++    EnterCriticalSection(&corsa_outbound_lock);
++    if (corsa_outbound_count == CORSA_OUTBOUND_CAPACITY){
++        if (!corsa_outbound_is_protected(type) || !corsa_outbound_discard_first_nonprotected()){
++            LeaveCriticalSection(&corsa_outbound_lock);
++            return;
++        }
++    }
++    corsa_outbound[corsa_outbound_count].type = type;
++    corsa_outbound[corsa_outbound_count].length = written;
++    memcpy(corsa_outbound[corsa_outbound_count].frame, frame, written);
++    corsa_outbound_count++;
++    LeaveCriticalSection(&corsa_outbound_lock);
++    if (corsa_writer_event != NULL) SetEvent(corsa_writer_event);
++}
++
++static int corsa_worker_bridge_write(const corsa_outbound_t * outbound){
++    OVERLAPPED overlap = {0};
++    DWORD transferred = 0;
++    DWORD wait;
++    BOOL ok;
++    overlap.hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
++    if (overlap.hEvent == NULL) return 0;
++    ok = WriteFile(corsa_pipe, outbound->frame, (DWORD)outbound->length, NULL, &overlap);
++    if (!ok && GetLastError() == ERROR_IO_PENDING){
++        wait = WaitForSingleObject(overlap.hEvent, 5000);
++        if (wait == WAIT_OBJECT_0){
++            ok = GetOverlappedResult(corsa_pipe, &overlap, &transferred, FALSE);
++        } else {
++            CancelIoEx(corsa_pipe, &overlap);
++            GetOverlappedResult(corsa_pipe, &overlap, &transferred, TRUE);
++            ok = FALSE;
++        }
++    } else if (ok) {
++        ok = GetOverlappedResult(corsa_pipe, &overlap, &transferred, FALSE);
++    }
++    CloseHandle(overlap.hEvent);
++    return ok && transferred == outbound->length;
++}
++
++static DWORD WINAPI corsa_worker_bridge_writer(void * ignored){
++    UNUSED(ignored);
++    while (corsa_pipe != INVALID_HANDLE_VALUE){
++        corsa_outbound_t outbound;
++        DWORD wait = WaitForSingleObject(corsa_writer_event, CORSA_WRITER_WAIT_MS);
++        if (wait == WAIT_FAILED) break;
++        while (corsa_pipe != INVALID_HANDLE_VALUE){
++            EnterCriticalSection(&corsa_outbound_lock);
++            if (corsa_outbound_count == 0U){ LeaveCriticalSection(&corsa_outbound_lock); break; }
++            outbound = corsa_outbound[0];
++            memmove(&corsa_outbound[0], &corsa_outbound[1], sizeof(corsa_outbound[0]) * (corsa_outbound_count - 1U));
++            corsa_outbound_count--;
++            LeaveCriticalSection(&corsa_outbound_lock);
++            if (!corsa_worker_bridge_write(&outbound)){
++                corsa_worker_bridge_disconnect();
++                break;
++            }
++        }
+     }
+-    LeaveCriticalSection(&corsa_write_lock);
++    return 0;
+ }
+ 
+ static int corsa_worker_bridge_enqueue(const worker_frame_view * frame){
+@@ -128,20 +214,31 @@ int corsa_worker_bridge_init(int argc, const char * argv[]){
+         printf("Corsa worker pipe unavailable: %lu\n", GetLastError());
+         return -1;
+     }
+-    corsa_pipe = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
++    corsa_pipe = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OVERLAPPED, NULL);
+     if (corsa_pipe == INVALID_HANDLE_VALUE){
+         printf("Corsa worker pipe open failed: %lu\n", GetLastError());
+         return -1;
+     }
+-    InitializeCriticalSection(&corsa_write_lock);
+     InitializeCriticalSection(&corsa_queue_lock);
++    InitializeCriticalSection(&corsa_outbound_lock);
++    corsa_writer_event = CreateEvent(NULL, FALSE, FALSE, NULL);
++    if (corsa_writer_event == NULL){ corsa_worker_bridge_disconnect(); return -1; }
++    corsa_writer_thread = CreateThread(NULL, 0, corsa_worker_bridge_writer, NULL, 0, NULL);
++    if (corsa_writer_thread == NULL){ corsa_worker_bridge_disconnect(); CloseHandle(corsa_writer_event); corsa_writer_event = NULL; return -1; }
+     corsa_dispatch_registration.callback = corsa_worker_bridge_dispatch;
+     corsa_dispatch_registration.context = NULL;
+     corsa_reader_thread = CreateThread(NULL, 0, corsa_worker_bridge_reader, NULL, 0, NULL);
+-    if (corsa_reader_thread == NULL){ corsa_worker_bridge_emit_error("{\"error\":\"reader_thread_failed\"}"); return -1; }
++    if (corsa_reader_thread == NULL){ corsa_worker_bridge_shutdown(); return -1; }
+     return 0;
+ }
+ 
++void corsa_worker_bridge_shutdown(void){
++    corsa_worker_bridge_disconnect();
++    if (corsa_reader_thread != NULL){ WaitForSingleObject(corsa_reader_thread, CORSA_WRITER_WAIT_MS); CloseHandle(corsa_reader_thread); corsa_reader_thread = NULL; }
++    if (corsa_writer_thread != NULL){ WaitForSingleObject(corsa_writer_thread, CORSA_WRITER_WAIT_MS); CloseHandle(corsa_writer_thread); corsa_writer_thread = NULL; }
++    if (corsa_writer_event != NULL){ CloseHandle(corsa_writer_event); corsa_writer_event = NULL; }
++}
++
+ void corsa_worker_bridge_start_heartbeat(void){
+     btstack_run_loop_set_timer_handler(&corsa_heartbeat_timer, corsa_worker_bridge_heartbeat);
+     btstack_run_loop_set_timer(&corsa_heartbeat_timer, 5000);
+diff --git a/port/windows-winusb/corsa_worker_bridge.h b/port/windows-winusb/corsa_worker_bridge.h
+--- a/port/windows-winusb/corsa_worker_bridge.h
++++ b/port/windows-winusb/corsa_worker_bridge.h
+@@ -6,6 +6,7 @@
+ /* Windows named-pipe bridge for the Corsa versioned worker frame protocol. */
+ typedef void (*corsa_worker_command_handler_t)(uint16_t type, const uint8_t * payload, uint32_t payload_length, const uint8_t correlation_id[16]);
+ int corsa_worker_bridge_init(int argc, const char * argv[]);
++void corsa_worker_bridge_shutdown(void);
+ void corsa_worker_bridge_start_heartbeat(void);
+ void corsa_worker_bridge_set_command_handler(corsa_worker_command_handler_t handler);
+ void corsa_worker_bridge_emit_ready(void);
+diff --git a/port/windows-winusb/main.c b/port/windows-winusb/main.c
+--- a/port/windows-winusb/main.c
++++ b/port/windows-winusb/main.c
+@@ -118,5 +118,6 @@ static void trigger_shutdown(void){
+     printf("CTRL-C - SIGINT received, shutting down..\n");
+     log_info("sigint_handler: shutting down");
+     shutdown_triggered = true;
++    corsa_worker_bridge_shutdown();
+     hci_power_control(HCI_POWER_OFF);
+ }

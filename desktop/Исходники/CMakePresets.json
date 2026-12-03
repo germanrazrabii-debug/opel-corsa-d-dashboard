@@ -1,0 +1,33 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "final-v1-release",
+      "displayName": "Corsa FINAL V1 1.0.0.8 Release (MinGW)",
+      "generator": "MinGW Makefiles",
+      "binaryDir": "$env{CORSA_BUILD_DIR}/Release",
+      "environment": {
+        "PATH": "$env{CORSA_DEPENDENCIES_DIR}/MinGW/bin;$env{CORSA_DEPENDENCIES_DIR}/Qt/6.12.0/mingw_64/bin;$penv{PATH}"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_PREFIX_PATH": "$env{CORSA_DEPENDENCIES_DIR}/Qt/6.12.0/mingw_64",
+        "CMAKE_CXX_COMPILER": "$env{CORSA_DEPENDENCIES_DIR}/MinGW/bin/g++.exe",
+        "CMAKE_MAKE_PROGRAM": "$env{CORSA_DEPENDENCIES_DIR}/MinGW/bin/mingw32-make.exe",
+        "CORSA_PROTOCOL_INCLUDE_DIR": "$env{CORSA_DEPENDENCIES_DIR}/CorsaProtocol_RC2",
+        "BUILD_TESTING": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "final-v1-release",
+      "configurePreset": "final-v1-release"
+    }
+  ]
+}

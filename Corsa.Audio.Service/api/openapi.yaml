@@ -1,0 +1,452 @@
+openapi: 3.0.3
+info:
+  title: Corsa Audio Service API
+  version: v1-p12
+  description: |
+    Unauthenticated API for a trusted automotive LAN. health.status == ready
+    proves only that the HTTP process answers; it does not prove the Bluetooth
+    or audio tract. The current worker advertises and reports the endpoint name
+    Mad dog. Commands are asynchronous and kept in memory.
+servers:
+  - url: http://{host}:1001/api/v1
+    variables:
+      host:
+        default: localhost
+paths:
+  /health:
+    get:
+      summary: HTTP process liveness
+      responses:
+        '200':
+          description: API process is ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /status:
+    get:
+      summary: Current service projection
+      description: Worker is the most recent State payload, not a merged worker model.
+      responses:
+        '200':
+          description: Service projection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+  /capabilities:
+    get:
+      summary: Reported runtime capabilities
+      responses:
+        '200':
+          description: Capability projection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Capabilities'
+  /radio:
+    get:
+      summary: Pinned adapter projection
+      responses:
+        '200':
+          description: Adapter state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Radio'
+  /discoverability:
+    get:
+      summary: Discoverability capability state
+      responses:
+        '200':
+          description: Capability state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+    post:
+      summary: Keep the worker discoverable
+      description: p12 always enables discoverability; enabled=false is not honored.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+                  default: true
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+        '503':
+          description: Worker has not reported discoverability support
+  /pairing:
+    get:
+      summary: Pairing capability state
+      responses:
+        '200':
+          description: Capability state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+  /devices:
+    get:
+      summary: Device API placeholder
+      description: Currently returns an empty array; persistent devices.json is not exposed.
+      responses:
+        '200':
+          description: Empty device projection
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state, devices]
+                properties:
+                  state:
+                    type: string
+                    enum: [ready]
+                  devices:
+                    type: array
+                    maxItems: 0
+                    items: {}
+  /devices/connect:
+    post:
+      summary: Connect A2DP to an address
+      requestBody:
+        $ref: '#/components/requestBodies/Address'
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+  /devices/disconnect:
+    post:
+      summary: Disconnect A2DP
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+  /devices/reconnect:
+    post:
+      summary: Reconnect A2DP to an address
+      requestBody:
+        $ref: '#/components/requestBodies/Address'
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+  /policy:
+    get:
+      summary: Static source-policy projection
+      description: Does not currently expose the live active source.
+      responses:
+        '200':
+          description: Policy projection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+  /policy/owner:
+    post:
+      summary: Configure the worker's in-memory Owner address
+      description: Does not mutate the persistent device registry.
+      requestBody:
+        $ref: '#/components/requestBodies/Address'
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+  /recovery:
+    get:
+      summary: Persisted recovery projection
+      responses:
+        '200':
+          description: Recovery state
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /config:
+    get:
+      summary: Limited configuration projection
+      description: Read-only; this is not the complete configuration file.
+      responses:
+        '200':
+          description: Volumes and artwork limit
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /output:
+    get:
+      summary: Pinned output endpoint
+      responses:
+        '200':
+          description: Configured Realtek endpoint
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /metadata:
+    get:
+      summary: Current media snapshot
+      responses:
+        '200':
+          description: Media state and capabilities
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /artwork:
+    get:
+      summary: Current artwork
+      description: p12 reports artwork unsupported.
+      responses:
+        '404':
+          description: Unsupported or unavailable
+  /volumes/source:
+    get:
+      summary: AVRCP source volume
+      responses:
+        '200':
+          $ref: '#/components/responses/Volume'
+    post:
+      summary: Set AVRCP source volume
+      requestBody:
+        $ref: '#/components/requestBodies/Volume'
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+  /volumes/output:
+    get:
+      summary: PortAudio output volume
+      responses:
+        '200':
+          $ref: '#/components/responses/Volume'
+    post:
+      summary: Set PortAudio output volume
+      requestBody:
+        $ref: '#/components/requestBodies/Volume'
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+  /playback/{command}:
+    parameters:
+      - name: command
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [play, pause, stop, next, previous, toggle, seek]
+    post:
+      summary: Send an AVRCP playback command
+      description: toggle and seek are accepted but complete Unsupported in p12.
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+  /playback/fast-forward/{phase}:
+    parameters:
+      - $ref: '#/components/parameters/PressPhase'
+    post:
+      summary: Press or release fast-forward
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+  /playback/rewind/{phase}:
+    parameters:
+      - $ref: '#/components/parameters/PressPhase'
+    post:
+      summary: Press or release rewind
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+  /commands/{commandId}:
+    parameters:
+      - name: commandId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      summary: Read an in-memory command result
+      responses:
+        '200':
+          description: Accepted or terminal command state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResult'
+        '404':
+          description: Unknown command or service restarted
+  /diagnostics:
+    get:
+      summary: JSON diagnostics projection
+      description: Returns state and log names, not a downloadable archive.
+      responses:
+        '200':
+          description: Diagnostics JSON
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /logs:
+    get:
+      summary: Retained JSONL file inventory
+      description: Returns file names, not log contents.
+      responses:
+        '200':
+          description: Log inventory
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /events:
+    get:
+      summary: WebSocket live event stream
+      description: Upgrade to WebSocket; there is no replay or resume protocol.
+      x-protocol: websocket
+      responses:
+        '101':
+          description: Switching Protocols; messages use the Event schema
+        '400':
+          description: WebSocket upgrade required
+components:
+  parameters:
+    PressPhase:
+      name: phase
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [press, release]
+  requestBodies:
+    Address:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [address]
+            properties:
+              address:
+                type: string
+                pattern: '^[0-9A-Fa-f]{2}([:-]?[0-9A-Fa-f]{2}){5}$'
+    Volume:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [volume]
+            properties:
+              volume:
+                type: integer
+                minimum: 0
+                maximum: 100
+  responses:
+    CommandAccepted:
+      description: Command accepted; poll its commandId
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CommandResult'
+    Volume:
+      description: Volume projection
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [volume, domain]
+            properties:
+              volume:
+                type: integer
+                minimum: 0
+                maximum: 100
+              domain:
+                type: string
+  schemas:
+    Health:
+      type: object
+      required: [status, apiVersion]
+      properties:
+        status:
+          type: string
+          enum: [ready]
+        apiVersion:
+          type: string
+          enum: [v1]
+    Status:
+      type: object
+      required: [state, epoch, media, output]
+      properties:
+        state:
+          type: string
+          enum: [ready]
+        epoch:
+          type: string
+          format: uuid
+        worker:
+          nullable: true
+        media:
+          type: object
+          additionalProperties: true
+        output:
+          type: string
+    Capabilities:
+      type: object
+      required: [pairing, discoverability, artwork, seek, absoluteVolume, rawHci, authentication]
+      properties:
+        pairing: { type: boolean }
+        discoverability: { type: boolean }
+        artwork: { type: boolean }
+        seek: { type: boolean }
+        absoluteVolume: { type: boolean }
+        rawHci: { type: boolean, enum: [false] }
+        authentication: { type: boolean, enum: [false] }
+    Radio:
+      type: object
+      required: [state, available, adapter]
+      properties:
+        state: { type: string, enum: [ready, unavailable] }
+        available: { type: boolean }
+        adapter: { type: string, example: 'USB\VID_2C4E&PID_0115\000000000000' }
+    Availability:
+      type: object
+      required: [state, available]
+      properties:
+        state: { type: string, enum: [available, unavailable] }
+        available: { type: boolean }
+        reason: { type: string, nullable: true }
+    Policy:
+      type: object
+      required: [state, ownerConfigured, singleSource]
+      properties:
+        state: { type: string, enum: [ready] }
+        activeSource: { type: string, nullable: true }
+        ownerConfigured: { type: boolean, enum: [true] }
+        singleSource: { type: boolean, enum: [true] }
+    CommandResult:
+      type: object
+      required: [commandId, state, name]
+      properties:
+        commandId: { type: string, format: uuid }
+        state:
+          type: string
+          enum: [Accepted, Succeeded, Failed, Unsupported, TimedOut]
+        name: { type: string }
+        error: { type: string, nullable: true }
+    Event:
+      type: object
+      required: [eventId, epoch, sequence, timestampUtc, type, payload]
+      properties:
+        eventId: { type: string, format: uuid }
+        epoch: { type: string, format: uuid }
+        sequence: { type: integer, minimum: 1 }
+        timestampUtc: { type: string, format: date-time }
+        type: { type: string }
+        payload: {}

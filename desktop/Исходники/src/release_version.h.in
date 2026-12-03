@@ -1,0 +1,6 @@
+#pragma once
+
+namespace CorsaFinalRelease
+{
+    inline constexpr const char* PRODUCT_VERSION = "@CORSA_FINAL_VERSION@";
+}

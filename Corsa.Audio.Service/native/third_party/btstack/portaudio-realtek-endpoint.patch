@@ -1,0 +1,20 @@
+diff --git a/port/windows-winusb/main.c b/port/windows-winusb/main.c
+--- a/port/windows-winusb/main.c
++++ b/port/windows-winusb/main.c
+@@
+ #ifdef HAVE_PORTAUDIO
++    // Hardware-test endpoint: do not fall back to arbitrary default output.
++    btstack_audio_portaudio_sink_set_device("Динамики (Realtek High Definition Audio)");
+     btstack_audio_sink_set_instance(btstack_audio_portaudio_sink_get_instance());
+     btstack_audio_source_set_instance(btstack_audio_portaudio_source_get_instance());
+ #endif
+diff --git a/platform/posix/btstack_audio_portaudio.c b/platform/posix/btstack_audio_portaudio.c
+--- a/platform/posix/btstack_audio_portaudio.c
++++ b/platform/posix/btstack_audio_portaudio.c
+@@
+ #include <stdint.h>
++#include <stdio.h>
+ #include <string.h>
+@@
+     log_info("PortAudio: sink device: %s", output_device_info->name);
++    printf("PortAudio: selected sink device: %s\n", output_device_info->name);

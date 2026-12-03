@@ -1,0 +1,35 @@
+; Device-specific Corsa Audio WinUSB binding package.
+; This package deliberately contains no driver binary: Windows supplies WinUSB.
+[Version]
+Signature="$WINDOWS NT$"
+Class=USBDevice
+ClassGuid={88bae032-5a81-49f0-bc3d-a4ff138216d6}
+Provider=%ProviderName%
+CatalogFile=CorsaAudioMercusysWinUSB.cat
+DriverVer=09/16/2026,1.0.0.1
+PnpLockdown=1
+
+[Manufacturer]
+%ManufacturerName%=CorsaAudio,NTamd64
+
+[CorsaAudio.NTamd64]
+%DeviceName%=WinUSB_Install,USB\VID_2C4E&PID_0115
+
+[WinUSB_Install.NT]
+Include=winusb.inf
+Needs=WINUSB.NT
+
+[WinUSB_Install.NT.HW]
+AddReg=WinUSB_Install.AddReg
+
+[WinUSB_Install.AddReg]
+HKR,,DeviceInterfaceGUIDs,0x10000,"{0A5482F4-2B2C-4B44-914D-FF7D8857A5E1}"
+
+[WinUSB_Install.NT.Services]
+Include=winusb.inf
+Needs=WINUSB.NT.Services
+
+[Strings]
+ProviderName="Corsa Audio"
+ManufacturerName="Corsa Audio"
+DeviceName="Corsa Audio Mercusys Bluetooth Adapter (WinUSB)"

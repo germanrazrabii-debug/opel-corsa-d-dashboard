@@ -1,0 +1,23 @@
+diff --git a/example/a2dp_sink_demo.c b/example/a2dp_sink_demo.c
+--- a/example/a2dp_sink_demo.c
++++ b/example/a2dp_sink_demo.c
+@@ -521,7 +521,7 @@ static int setup_demo(void){
+     // - Set local name with a template Bluetooth address, that will be automatically
+     //   replaced with an actual address once it is available, i.e. when BTstack boots
+     //   up and starts talking to a Bluetooth module.
+-    gap_set_local_name("A2DP Sink Demo 00:00:00:00:00:00");
++    gap_set_local_name("Mad dog");
+ 
+     // The car audio endpoint remains visible; admission is enforced per source.
+     gap_discoverable_control(1);
+diff --git a/port/windows-winusb/main.c b/port/windows-winusb/main.c
+--- a/port/windows-winusb/main.c
++++ b/port/windows-winusb/main.c
+@@ -91,6 +91,7 @@ static void packet_handler (uint8_t packet_type, uint16_t channel, uint8_t *pack
+             gap_local_bd_addr(local_addr);
+             printf("BTstack up and running on %s.\n", bd_addr_to_str(local_addr));
+             corsa_worker_bridge_emit_ready();
++            corsa_worker_bridge_emit_state("{\"endpointName\":\"Mad dog\"}");
+             corsa_worker_bridge_emit_state("{\"radio\":\"ready\"}");
+             corsa_worker_bridge_emit_state("{\"capability\":\"pairing\",\"available\":true}");
+             corsa_worker_bridge_emit_state("{\"capability\":\"discoverability\",\"available\":true,\"enabled\":false}");

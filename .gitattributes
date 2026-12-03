@@ -1,0 +1,2 @@
+# Сборка сверяет SHA-256 патчей по байтам.
+/Corsa.Audio.Service/native/third_party/btstack/patches/*.patch text eol=lf

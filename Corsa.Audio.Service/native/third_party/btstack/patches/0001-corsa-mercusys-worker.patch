@@ -1,0 +1,941 @@
+diff --git a/chipset/realtek/btstack_chipset_realtek.c b/chipset/realtek/btstack_chipset_realtek.c
+index e49794b..cf51a5e 100644
+--- a/chipset/realtek/btstack_chipset_realtek.c
++++ b/chipset/realtek/btstack_chipset_realtek.c
+@@ -180,6 +180,7 @@ typedef struct {
+-
++
+ static const patch_info_usb fw_patch_table_usb[] = {
+ /* { pid, lmp_sub, mp_fw_name, fw_name, config_name, chip_type } */
++    {0x0115, 0x8761, "mp_rtl8761b_fw", "rtl8761bu_fw", "rtl8761bu_config", NULL, 0, RTL8761BU}, /* Mercusys MA530, VID 2C4E */
+     {0x1724, 0x1200, "mp_rtl8723a_fw", "rtl8723a_fw", "rtl8723a_config", NULL, 0, RTLPREVIOUS},	/* RTL8723A */
+     {0x8723, 0x1200, "mp_rtl8723a_fw", "rtl8723a_fw", "rtl8723a_config", NULL, 0, RTLPREVIOUS},	/* 8723AE */
+     {0xA723, 0x1200, "mp_rtl8723a_fw", "rtl8723a_fw", "rtl8723a_config", NULL, 0, RTLPREVIOUS},	/* 8723AE for LI */
+@@ -1452,4 +1453,4 @@ uint8_t btstack_chipset_realtek_create_lc3_offloading_config(
+-
++
+     return btstack_ltv_builder_get_length(&context);
+ }
+-#endif
+\ No newline at end of file
++#endif
+diff --git a/example/a2dp_sink_demo.c b/example/a2dp_sink_demo.c
+index 214cb15..38072ad 100644
+--- a/example/a2dp_sink_demo.c
++++ b/example/a2dp_sink_demo.c
+@@ -65,9 +65,11 @@
+ #include <inttypes.h>
+ #include <stdint.h>
+ #include <stdio.h>
++#include <stdlib.h>
+ #include <string.h>
+ 
+ #include "btstack.h"
++#include "corsa_worker_bridge.h"
+ 
+ #include "btstack_resample.h"
+ 
+@@ -259,10 +261,82 @@ static void handle_l2cap_media_data_packet(uint8_t seid, uint8_t *packet, uint16
+ static void avrcp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size);
+ static void avrcp_controller_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size);
+ static void avrcp_target_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size);
++static void corsa_worker_command_handler(uint16_t type, const uint8_t * payload, uint32_t payload_length, const uint8_t correlation_id[16]);
++static void corsa_emit_text_media(const char * field, const uint8_t * value, uint16_t length);
+ #ifdef HAVE_BTSTACK_STDIN
+ static void stdin_process(char cmd);
+ #endif
+ 
++typedef enum {
++    CORSA_PENDING_NONE,
++    CORSA_PENDING_A2DP_CONNECT,
++    CORSA_PENDING_A2DP_DISCONNECT,
++    CORSA_PENDING_A2DP_RECONNECT,
++    CORSA_PENDING_AVRCP_CONNECT,
++    CORSA_PENDING_AVRCP_DISCONNECT,
++    CORSA_PENDING_AVRCP_OPERATION
++} corsa_pending_kind_t;
++
++typedef struct {
++    corsa_pending_kind_t kind;
++    uint8_t correlation_id[16];
++} corsa_pending_command_t;
++
++static corsa_pending_command_t corsa_a2dp_pending;
++static corsa_pending_command_t corsa_avrcp_pending;
++static corsa_pending_command_t corsa_operation_pending;
++static btstack_timer_source_t corsa_pairing_timeout;
++static struct {
++    bool active;
++    bd_addr_t address;
++    uint8_t correlation_id[16];
++    uint32_t sequence;
++} corsa_pending_pairing;
++
++static void corsa_complete(corsa_pending_command_t * pending, uint8_t status){
++    if (pending->kind == CORSA_PENDING_NONE) return;
++    corsa_worker_bridge_complete_command(pending->correlation_id,
++        status == ERROR_CODE_SUCCESS ? "{\"state\":\"succeeded\"}" : "{\"state\":\"failed\",\"error\":\"btstack_status\"}");
++    pending->kind = CORSA_PENDING_NONE;
++}
++
++static int corsa_set_pending(corsa_pending_command_t * pending, corsa_pending_kind_t kind, const uint8_t correlation_id[16]){
++    if (pending->kind != CORSA_PENDING_NONE){
++        corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"failed\",\"error\":\"busy\"}");
++        return -1;
++    }
++    pending->kind = kind;
++    memcpy(pending->correlation_id, correlation_id, sizeof(pending->correlation_id));
++    return 0;
++}
++
++static void corsa_pairing_timeout_handler(btstack_timer_source_t * timer){
++    UNUSED(timer);
++    if (!corsa_pending_pairing.active) return;
++    gap_ssp_confirmation_negative(corsa_pending_pairing.address);
++    corsa_pending_pairing.active = false;
++    corsa_worker_bridge_emit_error("{\"error\":\"pairing_timeout\"}");
++}
++
++static void corsa_emit_pairing_request(const bd_addr_t address, uint32_t passkey){
++    char json[192];
++    uint32_t sequence = ++corsa_pending_pairing.sequence;
++    uint8_t index;
++    if (corsa_pending_pairing.active){
++        gap_ssp_confirmation_negative(corsa_pending_pairing.address);
++        btstack_run_loop_remove_timer(&corsa_pairing_timeout);
++    }
++    memcpy(corsa_pending_pairing.address, address, sizeof(bd_addr_t));
++    memset(corsa_pending_pairing.correlation_id, 0, sizeof(corsa_pending_pairing.correlation_id));
++    for (index = 0; index < 4; index++) corsa_pending_pairing.correlation_id[index] = (uint8_t)(sequence >> (index * 8));
++    memcpy(&corsa_pending_pairing.correlation_id[4], address, sizeof(bd_addr_t));
++    corsa_pending_pairing.active = true;
++    snprintf(json, sizeof(json), "{\"address\":\"%s\",\"method\":\"numericComparison\",\"passkey\":%"PRIu32"}", bd_addr_to_str(address), passkey);
++    corsa_worker_bridge_emit_pairing(corsa_pending_pairing.correlation_id, json);
++    btstack_run_loop_set_timer(&corsa_pairing_timeout, 30000);
++    btstack_run_loop_add_timer(&corsa_pairing_timeout);
++}
++
+ static int setup_demo(void){
+ 
+     // init protocols
+@@ -362,6 +402,11 @@ static int setup_demo(void){
+     //   - This allows A2DP Source, e.g. smartphone, to become master when we re-connect to it.
+     gap_set_allow_role_switch(true);
+ 
++    // This demo handles Numeric Comparison in hci_packet_handler below.
++    // Advertise the matching IO capability to Android instead of the default
++    // NoInputNoOutput capability.
++    gap_ssp_set_io_capability(SSP_IO_CAPABILITY_DISPLAY_YES_NO);
++
+ 
+     // Register for HCI events
+     hci_event_callback_registration.callback = &hci_packet_handler;
+@@ -350,7 +384,7 @@ static int setup_demo(void){
+     gap_set_local_name("A2DP Sink Demo 00:00:00:00:00:00");
+ 
+-    // - Allow to show up in Bluetooth inquiry
+-    gap_discoverable_control(1);
++    // Discoverability is disabled until the service sends an explicit command.
++    gap_discoverable_control(0);
+ 
+     // - Set Class of Device - Service Class: Audio + Rendering, Major Device Class: Audio, Minor: Headphone
+     gap_set_class_of_device(0x240400);
+@@ -689,9 +768,8 @@ static void hci_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *p
+             break;
+         case HCI_EVENT_USER_CONFIRMATION_REQUEST:
+             printf("SSP User Confirmation Request with numeric value '%06"PRIu32"'\n", hci_event_user_confirmation_request_get_numeric_value(packet));
+-            printf("Accepting Pairing - TODO: require actual user action\n");
+             hci_event_user_confirmation_request_get_bd_addr(packet, address);
+-            gap_ssp_confirmation_response(address);
++            corsa_emit_pairing_request(address, hci_event_user_confirmation_request_get_numeric_value(packet));
+             break;
+         default:
+             break;
+@@ -796,6 +841,7 @@ static void avrcp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t
+             if (status != ERROR_CODE_SUCCESS){
+                 printf("AVRCP: Connection failed, status 0x%02x\n", status);
+                 connection->avrcp_cid = 0;
++                corsa_complete(&corsa_avrcp_pending, status);
+                 return;
+             }
+ 
+@@ -814,6 +860,8 @@ static void avrcp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t
+         
+             // query supported events:
+             avrcp_controller_get_supported_events(connection->avrcp_cid);
++            corsa_worker_bridge_emit_state("{\"connection\":\"avrcp\",\"state\":\"connected\"}");
++            corsa_complete(&corsa_avrcp_pending, ERROR_CODE_SUCCESS);
+             return;
+         }
+         
+@@ -821,6 +869,8 @@ static void avrcp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t
+             printf("AVRCP: Channel released: cid 0x%02x\n", avrcp_subevent_connection_released_get_avrcp_cid(packet));
+             connection->avrcp_cid = 0;
+             connection->notifications_supported_by_target = 0;
++            corsa_worker_bridge_emit_state("{\"connection\":\"avrcp\",\"state\":\"disconnected\"}");
++            corsa_complete(&corsa_avrcp_pending, ERROR_CODE_SUCCESS);
+             return;
+         default:
+             break;
+@@ -922,6 +972,7 @@ static void avrcp_controller_packet_handler(uint8_t packet_type, uint16_t channe
+             if (avrcp_subevent_now_playing_title_info_get_value_len(packet) > 0){
+                 memcpy(avrcp_subevent_value, avrcp_subevent_now_playing_title_info_get_value(packet), avrcp_subevent_now_playing_title_info_get_value_len(packet));
+                 printf("AVRCP Controller: Title %s\n", avrcp_subevent_value);
++                corsa_emit_text_media("title", avrcp_subevent_now_playing_title_info_get_value(packet), avrcp_subevent_now_playing_title_info_get_value_len(packet));
+             }  
+             break;
+ 
+@@ -929,6 +980,7 @@ static void avrcp_controller_packet_handler(uint8_t packet_type, uint16_t channe
+             if (avrcp_subevent_now_playing_artist_info_get_value_len(packet) > 0){
+                 memcpy(avrcp_subevent_value, avrcp_subevent_now_playing_artist_info_get_value(packet), avrcp_subevent_now_playing_artist_info_get_value_len(packet));
+                 printf("AVRCP Controller: Artist %s\n", avrcp_subevent_value);
++                corsa_emit_text_media("artist", avrcp_subevent_now_playing_artist_info_get_value(packet), avrcp_subevent_now_playing_artist_info_get_value_len(packet));
+             }  
+             break;
+         
+@@ -936,6 +988,7 @@ static void avrcp_controller_packet_handler(uint8_t packet_type, uint16_t channe
+             if (avrcp_subevent_now_playing_album_info_get_value_len(packet) > 0){
+                 memcpy(avrcp_subevent_value, avrcp_subevent_now_playing_album_info_get_value(packet), avrcp_subevent_now_playing_album_info_get_value_len(packet));
+                 printf("AVRCP Controller: Album %s\n", avrcp_subevent_value);
++                corsa_emit_text_media("album", avrcp_subevent_now_playing_album_info_get_value(packet), avrcp_subevent_now_playing_album_info_get_value_len(packet));
+             }  
+             break;
+         
+@@ -943,6 +996,7 @@ static void avrcp_controller_packet_handler(uint8_t packet_type, uint16_t channe
+             if (avrcp_subevent_now_playing_genre_info_get_value_len(packet) > 0){
+                 memcpy(avrcp_subevent_value, avrcp_subevent_now_playing_genre_info_get_value(packet), avrcp_subevent_now_playing_genre_info_get_value_len(packet));
+                 printf("AVRCP Controller: Genre %s\n", avrcp_subevent_value);
++                corsa_emit_text_media("genre", avrcp_subevent_now_playing_genre_info_get_value(packet), avrcp_subevent_now_playing_genre_info_get_value_len(packet));
+             }  
+             break;
+ 
+@@ -951,6 +1005,13 @@ static void avrcp_controller_packet_handler(uint8_t packet_type, uint16_t channe
+                 avrcp_subevent_play_status_get_song_length(packet), 
+                 avrcp_subevent_play_status_get_song_position(packet),
+                 avrcp_play_status2str(avrcp_subevent_play_status_get_play_status(packet)));
++            {
++                char json[192];
++                snprintf(json, sizeof(json), "{\"field\":\"playStatus\",\"durationMs\":%"PRIu32",\"positionMs\":%"PRIu32",\"value\":\"%s\"}",
++                    avrcp_subevent_play_status_get_song_length(packet), avrcp_subevent_play_status_get_song_position(packet),
++                    avrcp_play_status2str(avrcp_subevent_play_status_get_play_status(packet)));
++                corsa_worker_bridge_emit_media(json);
++            }
+             break;
+         
+         case AVRCP_SUBEVENT_OPERATION_COMPLETE:
+@@ -970,6 +1031,7 @@ static void avrcp_controller_packet_handler(uint8_t packet_type, uint16_t channe
+                 default:
+                     break;
+             }
++            corsa_complete(&corsa_operation_pending, avrcp_subevent_operation_complete_get_status(packet));
+             break;
+         
+         case AVRCP_SUBEVENT_OPERATION_START:
+@@ -1027,6 +1122,191 @@ static uint8_t a2dp_sink_demo_set_volume_percentage(uint16_t avrcp_cid, int new_
+     return status;
+ }
+ 
++static int corsa_operation_is(const char * json, const char * operation){
++    char expected[160];
++    snprintf(expected, sizeof(expected), "\"operation\":\"%s\"", operation);
++    return strstr(json, expected) != NULL;
++}
++
++static int corsa_json_int(const char * json, const char * property, int fallback){
++    char expected[80];
++    char * value;
++    snprintf(expected, sizeof(expected), "\"%s\":", property);
++    value = strstr(json, expected);
++    return value == NULL ? fallback : (int) strtol(value + strlen(expected), NULL, 10);
++}
++
++static int corsa_json_bool(const char * json, const char * property, int fallback){
++    char expected[80];
++    char * value;
++    snprintf(expected, sizeof(expected), "\"%s\":", property);
++    value = strstr(json, expected);
++    if (value == NULL) return fallback;
++    return strncmp(value + strlen(expected), "true", 4) == 0;
++}
++
++static void corsa_emit_text_media(const char * field, const uint8_t * value, uint16_t length){
++    char json[640];
++    size_t output = 0;
++    uint16_t index;
++    output += (size_t) snprintf(json + output, sizeof(json) - output, "{\"field\":\"%s\",\"value\":\"", field);
++    for (index = 0; index < length && output + 3 < sizeof(json); index++){
++        uint8_t character = value[index];
++        if (character == '"' || character == '\\') json[output++] = '\\';
++        json[output++] = character >= 0x20 ? (char) character : ' ';
++    }
++    if (output + 3 >= sizeof(json)) return;
++    json[output++] = '"'; json[output++] = '}'; json[output] = 0;
++    corsa_worker_bridge_emit_media(json);
++}
++
++static void corsa_worker_command_handler(uint16_t type, const uint8_t * payload, uint32_t payload_length, const uint8_t correlation_id[16]){
++    char json[2049];
++    uint8_t status = ERROR_CODE_SUCCESS;
++    a2dp_sink_demo_a2dp_connection_t * a2dp_connection = &a2dp_sink_demo_a2dp_connection;
++    a2dp_sink_demo_avrcp_connection_t * avrcp_connection = &a2dp_sink_demo_avrcp_connection;
++
++    if (type == 7){
++        corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"succeeded\"}");
++        hci_power_control(HCI_POWER_OFF);
++        return;
++    }
++    if (payload_length >= sizeof(json)){
++        corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"failed\",\"error\":\"payload_too_large\"}");
++        return;
++    }
++    memcpy(json, payload, payload_length);
++    json[payload_length] = 0;
++
++    if (corsa_operation_is(json, "pairing/decision")){
++        if (!corsa_pending_pairing.active || memcmp(correlation_id, corsa_pending_pairing.correlation_id, sizeof(corsa_pending_pairing.correlation_id)) != 0){
++            corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"failed\",\"error\":\"pairing_request_mismatch\"}");
++            return;
++        }
++        btstack_run_loop_remove_timer(&corsa_pairing_timeout);
++        if (strstr(json, "\"accept\":true") != NULL){
++            gap_ssp_confirmation_response(corsa_pending_pairing.address);
++            corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"succeeded\",\"completion\":\"pairing_decision_applied\"}");
++        } else {
++            gap_ssp_confirmation_negative(corsa_pending_pairing.address);
++            corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"succeeded\",\"completion\":\"pairing_rejected\"}");
++        }
++        corsa_pending_pairing.active = false;
++        return;
++    }
++
++    if (corsa_operation_is(json, "discoverability") || corsa_operation_is(json, "discoverability/set")){
++        int enabled = corsa_json_bool(json, "enabled", 0);
++        gap_discoverable_control((uint8_t) enabled);
++        corsa_worker_bridge_emit_state(enabled
++            ? "{\"capability\":\"discoverability\",\"available\":true,\"enabled\":true}"
++            : "{\"capability\":\"discoverability\",\"available\":true,\"enabled\":false}");
++        corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"succeeded\",\"completion\":\"discoverability_updated\"}");
++        return;
++    }
++
++    if (corsa_operation_is(json, "devices/connect") || corsa_operation_is(json, "a2dp/connect")){
++        char * address = strstr(json, "\"address\":\"");
++        if (address == NULL){
++            corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"failed\",\"error\":\"address_required\"}");
++            return;
++        }
++        address += strlen("\"address\":\"");
++        if (sscanf_bd_addr(address, device_addr) == 0){
++            corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"failed\",\"error\":\"invalid_address\"}");
++            return;
++        }
++        if (corsa_set_pending(&corsa_a2dp_pending, CORSA_PENDING_A2DP_CONNECT, correlation_id) != 0) return;
++        status = a2dp_sink_establish_stream(device_addr, &a2dp_connection->a2dp_cid);
++        if (status != ERROR_CODE_SUCCESS) corsa_complete(&corsa_a2dp_pending, status);
++        return;
++    }
++    if (corsa_operation_is(json, "devices/disconnect") || corsa_operation_is(json, "a2dp/disconnect")){
++        if (a2dp_connection->a2dp_cid == 0){ corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"succeeded\"}"); return; }
++        if (corsa_set_pending(&corsa_a2dp_pending, CORSA_PENDING_A2DP_DISCONNECT, correlation_id) != 0) return;
++        a2dp_sink_disconnect(a2dp_connection->a2dp_cid);
++        return;
++    }
++    if (corsa_operation_is(json, "devices/reconnect") || corsa_operation_is(json, "a2dp/reconnect")){
++        if (a2dp_connection->a2dp_cid == 0){
++            corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"failed\",\"error\":\"address_required\"}");
++            return;
++        }
++        if (corsa_set_pending(&corsa_a2dp_pending, CORSA_PENDING_A2DP_RECONNECT, correlation_id) != 0) return;
++        a2dp_sink_disconnect(a2dp_connection->a2dp_cid);
++        return;
++    }
++    if (corsa_operation_is(json, "avrcp/connect")){
++        if (corsa_set_pending(&corsa_avrcp_pending, CORSA_PENDING_AVRCP_CONNECT, correlation_id) != 0) return;
++        status = avrcp_connect(device_addr, &avrcp_connection->avrcp_cid);
++        if (status != ERROR_CODE_SUCCESS) corsa_complete(&corsa_avrcp_pending, status);
++        return;
++    }
++    if (corsa_operation_is(json, "avrcp/disconnect")){
++        if (avrcp_connection->avrcp_cid == 0){ corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"succeeded\"}"); return; }
++        if (corsa_set_pending(&corsa_avrcp_pending, CORSA_PENDING_AVRCP_DISCONNECT, correlation_id) != 0) return;
++        status = avrcp_disconnect(avrcp_connection->avrcp_cid);
++        if (status != ERROR_CODE_SUCCESS) corsa_complete(&corsa_avrcp_pending, status);
++        return;
++    }
++    if (corsa_operation_is(json, "volumes/source")){
++        status = a2dp_sink_demo_set_volume_percentage(avrcp_connection->avrcp_cid, corsa_json_int(json, "value", volume_percentage));
++        corsa_worker_bridge_complete_command(correlation_id,
++            status == ERROR_CODE_SUCCESS ? "{\"state\":\"succeeded\",\"completion\":\"local_stack\"}" : "{\"state\":\"failed\",\"error\":\"btstack_status\"}");
++        return;
++    }
++    if (corsa_operation_is(json, "volumes/output")){
++        const btstack_audio_sink_t * audio = btstack_audio_sink_get_instance();
++        int output_volume = corsa_json_int(json, "value", -1);
++        if (audio == NULL || audio->set_volume == NULL || output_volume < 0 || output_volume > 100){
++            corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"unsupported\",\"error\":\"output_volume_unavailable\"}");
++            return;
++        }
++        audio->set_volume((uint8_t)((output_volume * 127 + 50) / 100));
++        {
++            char media[80];
++            snprintf(media, sizeof(media), "{\"field\":\"outputVolume\",\"value\":%d}", output_volume);
++            corsa_worker_bridge_emit_media(media);
++        }
++        corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"succeeded\",\"completion\":\"portaudio_volume_updated\"}");
++        return;
++    } else if (corsa_operation_is(json, "playback/play")){
++        if (corsa_set_pending(&corsa_operation_pending, CORSA_PENDING_AVRCP_OPERATION, correlation_id) != 0) return;
++        status = avrcp_controller_play(avrcp_connection->avrcp_cid);
++    } else if (corsa_operation_is(json, "playback/pause")){
++        if (corsa_set_pending(&corsa_operation_pending, CORSA_PENDING_AVRCP_OPERATION, correlation_id) != 0) return;
++        status = avrcp_controller_pause(avrcp_connection->avrcp_cid);
++    } else if (corsa_operation_is(json, "playback/stop")){
++        if (corsa_set_pending(&corsa_operation_pending, CORSA_PENDING_AVRCP_OPERATION, correlation_id) != 0) return;
++        status = avrcp_controller_stop(avrcp_connection->avrcp_cid);
++    } else if (corsa_operation_is(json, "playback/next")){
++        if (corsa_set_pending(&corsa_operation_pending, CORSA_PENDING_AVRCP_OPERATION, correlation_id) != 0) return;
++        status = avrcp_controller_forward(avrcp_connection->avrcp_cid);
++    } else if (corsa_operation_is(json, "playback/previous")){
++        if (corsa_set_pending(&corsa_operation_pending, CORSA_PENDING_AVRCP_OPERATION, correlation_id) != 0) return;
++        status = avrcp_controller_backward(avrcp_connection->avrcp_cid);
++    } else if (corsa_operation_is(json, "playback/fast-forward/press")){
++        if (corsa_set_pending(&corsa_operation_pending, CORSA_PENDING_AVRCP_OPERATION, correlation_id) != 0) return;
++        status = avrcp_controller_press_and_hold_fast_forward(avrcp_connection->avrcp_cid);
++    } else if (corsa_operation_is(json, "playback/rewind/press")){
++        if (corsa_set_pending(&corsa_operation_pending, CORSA_PENDING_AVRCP_OPERATION, correlation_id) != 0) return;
++        status = avrcp_controller_press_and_hold_rewind(avrcp_connection->avrcp_cid);
++    } else if (corsa_operation_is(json, "playback/fast-forward/release") || corsa_operation_is(json, "playback/rewind/release")){
++        if (corsa_set_pending(&corsa_operation_pending, CORSA_PENDING_AVRCP_OPERATION, correlation_id) != 0) return;
++        status = avrcp_controller_release_press_and_hold_cmd(avrcp_connection->avrcp_cid);
++    } else if (corsa_operation_is(json, "playback/toggle")){
++        corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"unsupported\",\"error\":\"toggle_requires_known_playback_state\"}");
++        return;
++    } else if (corsa_operation_is(json, "playback/seek")){
++        corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"unsupported\",\"error\":\"seek_not_supported\"}");
++        return;
++    } else {
++        corsa_worker_bridge_complete_command(correlation_id, "{\"state\":\"unsupported\",\"error\":\"operation_unsupported\"}");
++        return;
++    }
++    if (status != ERROR_CODE_SUCCESS) corsa_complete(&corsa_operation_pending, status);
++}
++
+ static void avrcp_target_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size){
+     UNUSED(channel);
+     UNUSED(size);
+@@ -1043,6 +1238,11 @@ static void avrcp_target_packet_handler(uint8_t packet_type, uint16_t channel, u
+             volume = avrcp_subevent_notification_volume_changed_get_absolute_volume(packet);
+             volume_percentage = volume * 100 / 127;
+             printf("AVRCP Target    : Volume set to %d%% (%d)\n", volume_percentage, volume);
++            {
++                char json[96];
++                snprintf(json, sizeof(json), "{\"field\":\"sourceVolume\",\"value\":%d}", volume_percentage);
++                corsa_worker_bridge_emit_media(json);
++            }
+             avrcp_volume_changed(volume);
+             break;
+         
+@@ -1128,6 +1328,7 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+             status = a2dp_subevent_stream_established_get_status(packet);
+             if (status != ERROR_CODE_SUCCESS){
+                 printf("A2DP  Sink      : Streaming connection failed, status 0x%02x\n", status);
++                corsa_complete(&corsa_a2dp_pending, status);
+                 break;
+             }
+ 
+@@ -1142,6 +1343,8 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+             // use address for outgoing connections
+             memcpy(device_addr, a2dp_conn->addr, 6);
+ #endif
++            corsa_worker_bridge_emit_state("{\"connection\":\"a2dp\",\"state\":\"connected\"}");
++            corsa_complete(&corsa_a2dp_pending, ERROR_CODE_SUCCESS);
+             break;
+         
+ #ifdef ENABLE_AVDTP_ACCEPTOR_EXPLICIT_START_STREAM_CONFIRMATION
+@@ -1153,6 +1356,7 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+         case A2DP_SUBEVENT_STREAM_STARTED:
+             printf("A2DP  Sink      : Stream started\n");
+             a2dp_conn->stream_state = STREAM_STATE_PLAYING;
++            corsa_worker_bridge_emit_media("{\"playback\":\"playing\"}");
+             if (a2dp_conn->sbc_configuration.reconfigure){
+                 media_processing_close();
+             }
+@@ -1164,12 +1368,17 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+         case A2DP_SUBEVENT_STREAM_SUSPENDED:
+             printf("A2DP  Sink      : Stream paused\n");
+             a2dp_conn->stream_state = STREAM_STATE_PAUSED;
++            corsa_worker_bridge_emit_media("{\"playback\":\"paused\"}");
+             media_processing_pause();
+             break;
+         
+         case A2DP_SUBEVENT_STREAM_RELEASED:
+             printf("A2DP  Sink      : Stream released\n");
+             a2dp_conn->stream_state = STREAM_STATE_CLOSED;
++            corsa_worker_bridge_emit_state("{\"connection\":\"a2dp\",\"state\":\"disconnected\"}");
++            if (corsa_a2dp_pending.kind != CORSA_PENDING_A2DP_RECONNECT){
++                corsa_complete(&corsa_a2dp_pending, ERROR_CODE_SUCCESS);
++            }
+             media_processing_close();
+             break;
+         
+@@ -1177,6 +1386,14 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+             printf("A2DP  Sink      : Signaling connection released\n");
+             a2dp_conn->a2dp_cid = 0;
+             media_processing_close();
++            corsa_worker_bridge_emit_state("{\"connection\":\"a2dp\",\"state\":\"disconnected\"}");
++            if (corsa_a2dp_pending.kind == CORSA_PENDING_A2DP_RECONNECT){
++                corsa_a2dp_pending.kind = CORSA_PENDING_A2DP_CONNECT;
++                status = a2dp_sink_establish_stream(device_addr, &a2dp_conn->a2dp_cid);
++                if (status != ERROR_CODE_SUCCESS) corsa_complete(&corsa_a2dp_pending, status);
++            } else {
++                corsa_complete(&corsa_a2dp_pending, ERROR_CODE_SUCCESS);
++            }
+             break;
+         
+         default:
+@@ -1435,6 +1738,9 @@ int btstack_main(int argc, const char * argv[]){
+     (void)argv;
+ 
+     setup_demo();
++    corsa_worker_bridge_set_command_handler(corsa_worker_command_handler);
++    btstack_run_loop_set_timer_handler(&corsa_pairing_timeout, corsa_pairing_timeout_handler);
++    corsa_worker_bridge_emit_media("{\"field\":\"artwork\",\"supported\":false}");
+ 
+ #ifdef HAVE_BTSTACK_STDIN
+     // parse human-readable Bluetooth address
+diff --git a/platform/posix/btstack_audio_portaudio.c b/platform/posix/btstack_audio_portaudio.c
+index c41bbff..3461fba 100644
+--- a/platform/posix/btstack_audio_portaudio.c
++++ b/platform/posix/btstack_audio_portaudio.c
+@@ -39,6 +39,7 @@
+ 
+ 
+ #include <stdint.h>
++#include <stdio.h>
+ #include <string.h>
+ #include "btstack_debug.h"
+ #include "btstack_audio.h"
+@@ -267,6 +268,9 @@ static int btstack_audio_portaudio_sink_init(
+     output_parameters.hostApiSpecificStreamInfo = NULL;
+ 
+     log_info("PortAudio: sink device: %s", output_device_info->name);
++    // Keep the selected endpoint visible in the test process log as well as
++    // the packet log; this makes a default-device fallback detectable.
++    printf("PortAudio: selected sink device: %s\n", output_device_info->name);
+     UNUSED(output_device_info);
+ 
+     /* -- setup stream -- */
+diff --git a/port/windows-winusb/CMakeLists.txt b/port/windows-winusb/CMakeLists.txt
+index 8a3c875..853bf83 100644
+--- a/port/windows-winusb/CMakeLists.txt
++++ b/port/windows-winusb/CMakeLists.txt
+@@ -36,6 +36,7 @@ include_directories(../../3rd-party/rijndael)
+ include_directories(../../3rd-party/yxml)
+ include_directories(../../src)
+ include_directories(../../chipset/zephyr)
++include_directories(../../chipset/realtek)
+ include_directories(../../platform/embedded)
+ include_directories(../../platform/posix)
+ include_directories(../../platform/windows)
+@@ -51,8 +52,9 @@ file(GLOB SOURCES_MD5       "../../3rd-party/md5/md5.c")
+ file(GLOB SOURCES_RIJNDAEL  "../../3rd-party/rijndael/rijndael.c")
+ file(GLOB SOURCES_WINDOWS   "../../platform/windows/*.c")
+ file(GLOB SOURCES_ZEPHYR    "../../chipset/zephyr/*.c")
++file(GLOB SOURCES_REALTEK   "../../chipset/realtek/*.c")
+ file(GLOB SOURCES_LC3_GOOGLE "../../3rd-party/lc3-google/src/*.c")
+-file(GLOB SOURCES_PORT      "main.c" "../../platform/posix/btstack_audio_portaudio.c")
++file(GLOB SOURCES_PORT      "main.c" "corsa_worker_bridge.c" "worker_frame.c" "../../platform/posix/btstack_audio_portaudio.c")
+ file(GLOB SOURCES_YXML      "../../3rd-party/yxml/yxml.c")
+ 
+ file(GLOB SOURCES_BLE_OFF "../../src/ble/le_device_db_memory.c")
+@@ -67,6 +69,7 @@ set(SOURCES
+  ${SOURCES_MD5}
+  ${SOURCES_PORT}
+  ${SOURCES_RIJNDAEL}
++ ${SOURCES_REALTEK}
+  ${SOURCES_SRC}
+  ${SOURCES_UECC}
+  ${SOURCES_WINDOWS}
+@@ -82,6 +85,14 @@ add_library(btstack STATIC ${SOURCES})
+ find_package(PkgConfig QUIET)
+ 
+ # portaudio
++set(BTSTACK_PORTAUDIO_ROOT "" CACHE PATH "Path to a locally built PortAudio tree")
++set(BTSTACK_PORTAUDIO_LIBRARY "" CACHE FILEPATH "Path to the PortAudio import/static library")
++if(BTSTACK_PORTAUDIO_ROOT AND BTSTACK_PORTAUDIO_LIBRARY)
++    message("HAVE_PORTAUDIO (explicit local build)")
++    target_include_directories(btstack PUBLIC "${BTSTACK_PORTAUDIO_ROOT}/include")
++    target_link_libraries(btstack "${BTSTACK_PORTAUDIO_LIBRARY}")
++    add_compile_definitions(HAVE_PORTAUDIO)
++endif()
+ if (PkgConfig_FOUND)
+     pkg_check_modules(PORTAUDIO portaudio-2.0)
+     if(PORTAUDIO_FOUND)
+diff --git a/port/windows-winusb/corsa_worker_bridge.c b/port/windows-winusb/corsa_worker_bridge.c
+new file mode 100644
+index 0000000..1b789e9
+--- /dev/null
++++ b/port/windows-winusb/corsa_worker_bridge.c
+@@ -0,0 +1,156 @@
++#include "corsa_worker_bridge.h"
++#include "worker_frame.h"
++#include "btstack_run_loop.h"
++
++#include <windows.h>
++#include <stdio.h>
++#include <string.h>
++
++enum { CORSA_WORKER_READY = 1, CORSA_WORKER_STATE = 2, CORSA_WORKER_MEDIA = 3, CORSA_WORKER_COMMAND = 4, CORSA_WORKER_COMMAND_RESULT = 5, CORSA_WORKER_ERROR = 6, CORSA_WORKER_SHUTDOWN = 7, CORSA_WORKER_HEARTBEAT = 8, CORSA_WORKER_PAIRING = 9 };
++enum { CORSA_QUEUE_CAPACITY = 32, CORSA_COMMAND_MAX_BYTES = 2048, CORSA_READ_BUFFER_BYTES = 8192 };
++
++typedef struct corsa_command {
++    uint16_t type;
++    uint8_t correlation_id[16];
++    uint32_t length;
++    uint8_t payload[CORSA_COMMAND_MAX_BYTES];
++} corsa_command_t;
++
++static HANDLE corsa_pipe = INVALID_HANDLE_VALUE;
++static HANDLE corsa_reader_thread;
++static CRITICAL_SECTION corsa_write_lock;
++static CRITICAL_SECTION corsa_queue_lock;
++static corsa_command_t corsa_queue[CORSA_QUEUE_CAPACITY];
++static uint8_t corsa_queue_read;
++static uint8_t corsa_queue_write;
++static uint8_t corsa_queue_count;
++static corsa_worker_command_handler_t corsa_command_handler;
++static btstack_context_callback_registration_t corsa_dispatch_registration;
++static btstack_timer_source_t corsa_heartbeat_timer;
++
++static void corsa_worker_bridge_emit(uint16_t type, const uint8_t correlation_id[16], const char * json){
++    uint8_t frame[4096];
++    uint8_t correlation[16] = { 0 };
++    size_t written = 0;
++    DWORD transferred = 0;
++    uint32_t length = json == NULL ? 0U : (uint32_t) strlen(json);
++    if (correlation_id != NULL) memcpy(correlation, correlation_id, sizeof(correlation));
++    if (corsa_pipe == INVALID_HANDLE_VALUE) return;
++    if (worker_frame_encode(type, correlation, (const uint8_t *) json, length, frame, sizeof(frame), &written) != 0) return;
++    EnterCriticalSection(&corsa_write_lock);
++    if (!WriteFile(corsa_pipe, frame, (DWORD) written, &transferred, NULL) || transferred != written){
++        CloseHandle(corsa_pipe);
++        corsa_pipe = INVALID_HANDLE_VALUE;
++    }
++    LeaveCriticalSection(&corsa_write_lock);
++}
++
++static int corsa_worker_bridge_enqueue(const worker_frame_view * frame){
++    corsa_command_t * command;
++    if (frame->payload_length > CORSA_COMMAND_MAX_BYTES) return -1;
++    EnterCriticalSection(&corsa_queue_lock);
++    if (corsa_queue_count == CORSA_QUEUE_CAPACITY){ LeaveCriticalSection(&corsa_queue_lock); return -2; }
++    command = &corsa_queue[corsa_queue_write];
++    command->type = frame->message_type;
++    memcpy(command->correlation_id, frame->correlation_id, sizeof(command->correlation_id));
++    command->length = frame->payload_length;
++    if (command->length != 0U) memcpy(command->payload, frame->payload, command->length);
++    corsa_queue_write = (uint8_t)((corsa_queue_write + 1U) % CORSA_QUEUE_CAPACITY);
++    corsa_queue_count++;
++    LeaveCriticalSection(&corsa_queue_lock);
++    return 0;
++}
++
++static void corsa_worker_bridge_dispatch(void * context){
++    corsa_command_t command;
++    UNUSED(context);
++    while (1){
++        EnterCriticalSection(&corsa_queue_lock);
++        if (corsa_queue_count == 0U){ LeaveCriticalSection(&corsa_queue_lock); return; }
++        command = corsa_queue[corsa_queue_read];
++        corsa_queue_read = (uint8_t)((corsa_queue_read + 1U) % CORSA_QUEUE_CAPACITY);
++        corsa_queue_count--;
++        LeaveCriticalSection(&corsa_queue_lock);
++        if (corsa_command_handler != NULL){
++            corsa_command_handler(command.type, command.payload, command.length, command.correlation_id);
++        } else {
++            corsa_worker_bridge_emit(CORSA_WORKER_COMMAND_RESULT, command.correlation_id, "{\"state\":\"unsupported\",\"error\":\"command_handler_unavailable\"}");
++        }
++    }
++}
++
++static void corsa_worker_bridge_heartbeat(btstack_timer_source_t * timer){
++    corsa_worker_bridge_emit(CORSA_WORKER_HEARTBEAT, NULL, "{\"state\":\"alive\"}");
++    btstack_run_loop_set_timer(timer, 5000);
++    btstack_run_loop_add_timer(timer);
++}
++
++static DWORD WINAPI corsa_worker_bridge_reader(void * ignored){
++    uint8_t buffer[CORSA_READ_BUFFER_BYTES];
++    size_t used = 0U;
++    UNUSED(ignored);
++    while (corsa_pipe != INVALID_HANDLE_VALUE){
++        DWORD received = 0;
++        worker_frame_view frame;
++        size_t consumed = 0U;
++        int decoded;
++        if (!ReadFile(corsa_pipe, buffer + used, (DWORD)(sizeof(buffer) - used), &received, NULL) || received == 0U) break;
++        used += received;
++        while (used != 0U){
++            decoded = worker_frame_decode(buffer, used, &frame, &consumed);
++            if (decoded == 0) break;
++            if (consumed == 0U){ used = 0U; break; }
++            if (decoded == 1 && (frame.message_type == CORSA_WORKER_COMMAND || frame.message_type == CORSA_WORKER_SHUTDOWN)){
++                if (corsa_worker_bridge_enqueue(&frame) != 0){
++                    corsa_worker_bridge_emit(CORSA_WORKER_COMMAND_RESULT, frame.correlation_id, "{\"state\":\"failed\",\"error\":\"command_queue_full\"}");
++                } else {
++                    btstack_run_loop_execute_on_main_thread(&corsa_dispatch_registration);
++                }
++            }
++            memmove(buffer, buffer + consumed, used - consumed);
++            used -= consumed;
++        }
++        if (used == sizeof(buffer)) used = 0U;
++    }
++    return 0;
++}
++
++int corsa_worker_bridge_init(int argc, const char * argv[]){
++    const char * pipe_name = NULL;
++    char path[512];
++    int index;
++    for (index = 1; index + 1 < argc; ++index){
++        if (strcmp(argv[index], "--pipe") == 0){ pipe_name = argv[index + 1]; break; }
++    }
++    if (pipe_name == NULL) return 0;
++    if (snprintf(path, sizeof(path), "\\\\.\\pipe\\%s", pipe_name) < 0) return -1;
++    if (!WaitNamedPipeA(path, 10000)){
++        printf("Corsa worker pipe unavailable: %lu\n", GetLastError());
++        return -1;
++    }
++    corsa_pipe = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
++    if (corsa_pipe == INVALID_HANDLE_VALUE){
++        printf("Corsa worker pipe open failed: %lu\n", GetLastError());
++        return -1;
++    }
++    InitializeCriticalSection(&corsa_write_lock);
++    InitializeCriticalSection(&corsa_queue_lock);
++    corsa_dispatch_registration.callback = corsa_worker_bridge_dispatch;
++    corsa_dispatch_registration.context = NULL;
++    corsa_reader_thread = CreateThread(NULL, 0, corsa_worker_bridge_reader, NULL, 0, NULL);
++    if (corsa_reader_thread == NULL){ corsa_worker_bridge_emit_error("{\"error\":\"reader_thread_failed\"}"); return -1; }
++    return 0;
++}
++
++void corsa_worker_bridge_start_heartbeat(void){
++    btstack_run_loop_set_timer_handler(&corsa_heartbeat_timer, corsa_worker_bridge_heartbeat);
++    btstack_run_loop_set_timer(&corsa_heartbeat_timer, 5000);
++    btstack_run_loop_add_timer(&corsa_heartbeat_timer);
++}
++void corsa_worker_bridge_set_command_handler(corsa_worker_command_handler_t handler){ corsa_command_handler = handler; }
++void corsa_worker_bridge_emit_ready(void){ corsa_worker_bridge_emit(CORSA_WORKER_READY, NULL, "{\"state\":\"ready\"}"); }
++void corsa_worker_bridge_emit_state(const char * json){ corsa_worker_bridge_emit(CORSA_WORKER_STATE, NULL, json); }
++void corsa_worker_bridge_emit_media(const char * json){ corsa_worker_bridge_emit(CORSA_WORKER_MEDIA, NULL, json); }
++void corsa_worker_bridge_emit_error(const char * detail){ corsa_worker_bridge_emit(CORSA_WORKER_ERROR, NULL, detail == NULL ? "{\"error\":\"unknown\"}" : detail); }
++void corsa_worker_bridge_complete_command(const uint8_t correlation_id[16], const char * json){ corsa_worker_bridge_emit(CORSA_WORKER_COMMAND_RESULT, correlation_id, json); }
++void corsa_worker_bridge_emit_pairing(const uint8_t correlation_id[16], const char * json){ corsa_worker_bridge_emit(CORSA_WORKER_PAIRING, correlation_id, json); }
+diff --git a/port/windows-winusb/corsa_worker_bridge.h b/port/windows-winusb/corsa_worker_bridge.h
+new file mode 100644
+index 0000000..c6bde07
+--- /dev/null
++++ b/port/windows-winusb/corsa_worker_bridge.h
+@@ -0,0 +1,15 @@
++#pragma once
++
++#include <stdint.h>
++
++/* Windows named-pipe bridge for the Corsa versioned worker frame protocol. */
++typedef void (*corsa_worker_command_handler_t)(uint16_t type, const uint8_t * payload, uint32_t payload_length, const uint8_t correlation_id[16]);
++int corsa_worker_bridge_init(int argc, const char * argv[]);
++void corsa_worker_bridge_start_heartbeat(void);
++void corsa_worker_bridge_set_command_handler(corsa_worker_command_handler_t handler);
++void corsa_worker_bridge_emit_ready(void);
++void corsa_worker_bridge_emit_state(const char * json);
++void corsa_worker_bridge_emit_media(const char * json);
++void corsa_worker_bridge_emit_error(const char * detail);
++void corsa_worker_bridge_complete_command(const uint8_t correlation_id[16], const char * json);
++void corsa_worker_bridge_emit_pairing(const uint8_t correlation_id[16], const char * json);
+diff --git a/port/windows-winusb/main.c b/port/windows-winusb/main.c
+index d828c40..eeb1f50 100644
+--- a/port/windows-winusb/main.c
++++ b/port/windows-winusb/main.c
+@@ -68,6 +68,8 @@
+ #include "hci_dump_windows_fs.h"
+ #include "hci_transport.h"
+ #include "hci_transport_usb.h"
++#include "btstack_chipset_realtek.h"
++#include "corsa_worker_bridge.h"
+ 
+ int btstack_main(int argc, const char * argv[]);
+ 
+@@ -88,6 +90,11 @@ static void packet_handler (uint8_t packet_type, uint16_t channel, uint8_t *pack
+         case HCI_STATE_WORKING:
+             gap_local_bd_addr(local_addr);
+             printf("BTstack up and running on %s.\n", bd_addr_to_str(local_addr));
++            corsa_worker_bridge_emit_ready();
++            corsa_worker_bridge_emit_state("{\"radio\":\"ready\"}");
++            corsa_worker_bridge_emit_state("{\"capability\":\"pairing\",\"available\":true}");
++            corsa_worker_bridge_emit_state("{\"capability\":\"discoverability\",\"available\":true,\"enabled\":false}");
++            corsa_worker_bridge_start_heartbeat();
+             btstack_strcpy(tlv_db_path, sizeof(tlv_db_path), TLV_DB_PATH_PREFIX);
+             btstack_strcat(tlv_db_path, sizeof(tlv_db_path), bd_addr_to_str_with_delimiter(local_addr, '-'));
+             btstack_strcat(tlv_db_path, sizeof(tlv_db_path), TLV_DB_PATH_POSTFIX);
+@@ -134,6 +137,7 @@ int main(int argc, const char * argv[]){
+ 
+     printf("BTstack/windows-winusb booting up\n");
+ 
++    if (corsa_worker_bridge_init(argc, argv) != 0) return 2;
+     /// GET STARTED with BTstack ///
+     btstack_memory_init();
+     btstack_run_loop_init(btstack_run_loop_windows_get_instance());
+@@ -145,10 +149,20 @@ int main(int argc, const char * argv[]){
+     hci_dump_init(hci_dump_impl);
+     printf("Packet Log: %s\n", pklg_path);
+ 
++    // Select only the external Mercusys/Realtek controller and use the
++    // existing BTstack RTL8761BU firmware/config initialization path.
++    hci_transport_usb_add_device(0x2c4e, 0x0115);
++
+     // init HCI
+     hci_init(hci_transport_usb_instance(), NULL);
++    btstack_chipset_realtek_set_product_id(0x0115);
++    hci_set_chipset(btstack_chipset_realtek_instance());
++    hci_enable_custom_pre_init();
+ 
+ #ifdef HAVE_PORTAUDIO
++    // Do not fall back to an arbitrary default endpoint during the hardware
++    // test. The prefix is the active Windows Realtek HDA speakers endpoint.
++    btstack_audio_portaudio_sink_set_device("Динамики (Realtek High Definition Audio)");
+     btstack_audio_sink_set_instance(btstack_audio_portaudio_sink_get_instance());
+     btstack_audio_source_set_instance(btstack_audio_portaudio_source_get_instance());
+ #endif
+diff --git a/port/windows-winusb/worker_frame.c b/port/windows-winusb/worker_frame.c
+new file mode 100644
+index 0000000..a4d05f2
+--- /dev/null
++++ b/port/windows-winusb/worker_frame.c
+@@ -0,0 +1,99 @@
++#include "worker_frame.h"
++
++#include <string.h>
++
++enum { frame_prefix_bytes = 4, frame_header_bytes = 24, frame_crc_bytes = 4, frame_minimum_bytes = 32 };
++
++static uint32_t read_u32(const uint8_t *value) {
++    return (uint32_t)value[0] | ((uint32_t)value[1] << 8) | ((uint32_t)value[2] << 16) | ((uint32_t)value[3] << 24);
++}
++
++static uint16_t read_u16(const uint8_t *value) { return (uint16_t)(value[0] | ((uint16_t)value[1] << 8)); }
++
++static void write_u32(uint8_t *destination, uint32_t value) {
++    destination[0] = (uint8_t)value;
++    destination[1] = (uint8_t)(value >> 8);
++    destination[2] = (uint8_t)(value >> 16);
++    destination[3] = (uint8_t)(value >> 24);
++}
++
++static void write_u16(uint8_t *destination, uint16_t value) {
++    destination[0] = (uint8_t)value;
++    destination[1] = (uint8_t)(value >> 8);
++}
++
++static uint32_t crc32(const uint8_t *bytes, size_t length) {
++    uint32_t crc = 0xffffffffU;
++    size_t index;
++    for (index = 0; index < length; ++index) {
++        unsigned bit;
++        crc ^= bytes[index];
++        for (bit = 0; bit < 8; ++bit) crc = (crc >> 1) ^ ((crc & 1U) ? 0xedb88320U : 0U);
++    }
++    return ~crc;
++}
++
++int worker_frame_encode(uint16_t message_type, const uint8_t correlation_id[16], const uint8_t *payload,
++                        uint32_t payload_length, uint8_t *destination, size_t destination_capacity, size_t *written) {
++    uint32_t envelope_length;
++    size_t total_length;
++    if (correlation_id == NULL || destination == NULL || written == NULL || (payload == NULL && payload_length != 0U)) return -4;
++    if (payload_length > CORSA_WORKER_MAX_PAYLOAD_BYTES) return -2;
++    envelope_length = frame_header_bytes + payload_length + frame_crc_bytes;
++    total_length = frame_prefix_bytes + (size_t)envelope_length;
++    if (destination_capacity < total_length) return -4;
++    write_u32(destination, envelope_length);
++    write_u16(destination + 4, CORSA_WORKER_PROTOCOL_VERSION);
++    write_u16(destination + 6, message_type);
++    memcpy(destination + 8, correlation_id, 16);
++    write_u32(destination + 24, payload_length);
++    if (payload_length != 0U) memcpy(destination + 28, payload, payload_length);
++    write_u32(destination + 28 + payload_length, crc32(destination + 4, frame_header_bytes + payload_length));
++    *written = total_length;
++    return 0;
++}
++
++int worker_frame_decode(const uint8_t *source, size_t source_length, worker_frame_view *frame, size_t *consumed) {
++    uint32_t envelope_length, payload_length, expected_crc;
++    size_t total_length;
++    if (source == NULL || frame == NULL || consumed == NULL) return -4;
++    *consumed = 0;
++    if (source_length < frame_prefix_bytes) return 0;
++    envelope_length = read_u32(source);
++    if (envelope_length < frame_header_bytes + frame_crc_bytes || envelope_length > frame_header_bytes + frame_crc_bytes + CORSA_WORKER_MAX_PAYLOAD_BYTES) return -2;
++    total_length = frame_prefix_bytes + (size_t)envelope_length;
++    if (source_length < total_length) return 0;
++    expected_crc = read_u32(source + total_length - frame_crc_bytes);
++    *consumed = total_length;
++    if (crc32(source + frame_prefix_bytes, envelope_length - frame_crc_bytes) != expected_crc) return -1;
++    frame->version = read_u16(source + 4);
++    frame->message_type = read_u16(source + 6);
++    payload_length = read_u32(source + 24);
++    if (payload_length != envelope_length - frame_header_bytes - frame_crc_bytes) return -2;
++    if (frame->version != CORSA_WORKER_PROTOCOL_VERSION) return -5;
++    if (frame->message_type == 0U || frame->message_type > 9U) return -3;
++    memcpy(frame->correlation_id, source + 8, 16);
++    frame->payload = source + 28;
++    frame->payload_length = payload_length;
++    return 1;
++}
++
++int worker_frame_self_test(void) {
++    const uint8_t id[16] = { 1, 2, 3, 4 };
++    const uint8_t payload[] = { 9, 8, 7 };
++    uint8_t first[64], second[64], damaged[64];
++    worker_frame_view frame;
++    size_t first_length, second_length, consumed;
++    if (worker_frame_encode(1, id, payload, sizeof(payload), first, sizeof(first), &first_length) != 0) return 0;
++    if (worker_frame_decode(first, 3, &frame, &consumed) != 0 || consumed != 0) return 0;
++    if (worker_frame_decode(first, first_length, &frame, &consumed) != 1 || consumed != first_length || frame.payload_length != sizeof(payload)) return 0;
++    if (worker_frame_encode(1, id, payload, sizeof(payload), second, sizeof(second), &second_length) != 0) return 0;
++    memcpy(damaged, first, first_length);
++    damaged[first_length - 1] ^= 0x80U;
++    if (worker_frame_decode(damaged, first_length, &frame, &consumed) != -1 || consumed != first_length) return 0;
++    if (worker_frame_decode(second, second_length, &frame, &consumed) != 1) return 0;
++    if (worker_frame_encode(65535U, id, payload, sizeof(payload), second, sizeof(second), &second_length) != 0) return 0;
++    if (worker_frame_decode(second, second_length, &frame, &consumed) != -3) return 0;
++    if (worker_frame_encode(1, id, payload, CORSA_WORKER_MAX_PAYLOAD_BYTES + 1U, second, sizeof(second), &second_length) != -2) return 0;
++    return 1;
++}
+diff --git a/port/windows-winusb/worker_frame.h b/port/windows-winusb/worker_frame.h
+new file mode 100644
+index 0000000..20a0ab9
+--- /dev/null
++++ b/port/windows-winusb/worker_frame.h
+@@ -0,0 +1,20 @@
++#pragma once
++
++#include <stddef.h>
++#include <stdint.h>
++
++#define CORSA_WORKER_PROTOCOL_VERSION 1U
++#define CORSA_WORKER_MAX_PAYLOAD_BYTES 1048576U
++
++typedef struct worker_frame_view {
++    uint16_t version;
++    uint16_t message_type;
++    uint8_t correlation_id[16];
++    const uint8_t *payload;
++    uint32_t payload_length;
++} worker_frame_view;
++
++int worker_frame_encode(uint16_t message_type, const uint8_t correlation_id[16], const uint8_t *payload,
++                        uint32_t payload_length, uint8_t *destination, size_t destination_capacity, size_t *written);
++int worker_frame_decode(const uint8_t *source, size_t source_length, worker_frame_view *frame, size_t *consumed);
++int worker_frame_self_test(void);

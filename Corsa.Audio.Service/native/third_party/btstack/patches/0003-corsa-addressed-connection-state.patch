@@ -1,0 +1,39 @@
+diff --git a/example/a2dp_sink_demo.c b/example/a2dp_sink_demo.c
+--- a/example/a2dp_sink_demo.c
++++ b/example/a2dp_sink_demo.c
+@@ -895,3 +895,7 @@ static void avrcp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t
+             avrcp_controller_get_supported_events(connection->avrcp_cid);
+-            corsa_worker_bridge_emit_state("{\"connection\":\"avrcp\",\"state\":\"connected\"}");
++            {
++                char json[112];
++                snprintf(json, sizeof(json), "{\"connection\":\"avrcp\",\"state\":\"connected\",\"address\":\"%s\"}", bd_addr_to_str(address));
++                corsa_worker_bridge_emit_state(json);
++            }
+             corsa_complete(&corsa_avrcp_pending, ERROR_CODE_SUCCESS);
+@@ -1430,3 +1434,7 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+ #endif
+-            corsa_worker_bridge_emit_state("{\"connection\":\"a2dp\",\"state\":\"connected\"}");
++            {
++                char json[112];
++                snprintf(json, sizeof(json), "{\"connection\":\"a2dp\",\"state\":\"connected\",\"address\":\"%s\"}", bd_addr_to_str(a2dp_conn->addr));
++                corsa_worker_bridge_emit_state(json);
++            }
+             corsa_complete(&corsa_a2dp_pending, ERROR_CODE_SUCCESS);
+@@ -1462,3 +1470,7 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+             a2dp_conn->stream_state = STREAM_STATE_CLOSED;
+-            corsa_worker_bridge_emit_state("{\"connection\":\"a2dp\",\"state\":\"disconnected\"}");
++            {
++                char json[112];
++                snprintf(json, sizeof(json), "{\"connection\":\"a2dp\",\"state\":\"disconnected\",\"address\":\"%s\"}", bd_addr_to_str(a2dp_conn->addr));
++                corsa_worker_bridge_emit_state(json);
++            }
+             if (corsa_a2dp_pending.kind != CORSA_PENDING_A2DP_RECONNECT){
+@@ -1473,3 +1485,7 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+             media_processing_close();
+-            corsa_worker_bridge_emit_state("{\"connection\":\"a2dp\",\"state\":\"disconnected\"}");
++            {
++                char json[112];
++                snprintf(json, sizeof(json), "{\"connection\":\"a2dp\",\"state\":\"disconnected\",\"address\":\"%s\"}", bd_addr_to_str(a2dp_conn->addr));
++                corsa_worker_bridge_emit_state(json);
++            }
+             if (corsa_a2dp_pending.kind == CORSA_PENDING_A2DP_RECONNECT){

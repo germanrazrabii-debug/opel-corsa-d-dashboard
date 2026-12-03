@@ -1,0 +1,10 @@
+# Copy as power.ini beside Corsa_FINAL_V1.exe only on the vehicle laptop.
+# Disabled unless explicitly enabled. Both offline smoke modes always disable it.
+# Missing RPM, CAN/USB loss and backend disconnection also count as idle.
+# Any fresh RPM >=300 cancels/resets the timer. Low and missing RPM share one interval.
+# shutdown.exe /h is asynchronous, without /f; backend remains live until S4.
+# S4 preserves process memory; existing resume task handles graceful app restart.
+# Set a timeout shorter than the measured relay power-cut delay.
+[Power]
+enabled=false
+idle_seconds=120

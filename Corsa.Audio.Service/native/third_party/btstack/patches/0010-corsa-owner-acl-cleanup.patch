@@ -1,0 +1,118 @@
+diff --git a/example/a2dp_sink_demo.c b/example/a2dp_sink_demo.c
+index 815625e..4ecfcbc 100644
+--- a/example/a2dp_sink_demo.c
++++ b/example/a2dp_sink_demo.c
+@@ -296,10 +296,18 @@ static bool corsa_owner_configured;
+ static bd_addr_t corsa_owner_address;
+ static bool corsa_session_active;
+ static bd_addr_t corsa_session_address;
++static hci_con_handle_t corsa_session_acl_handle = HCI_CON_HANDLE_INVALID;
+ static uint32_t corsa_session_generation;
+ static bool corsa_pending_owner;
+ static bd_addr_t corsa_pending_owner_address;
+ 
++#define CORSA_MAX_TRACKED_ACL_PEERS 8
++static struct {
++    bool active;
++    bd_addr_t address;
++    hci_con_handle_t handle;
++} corsa_acl_peers[CORSA_MAX_TRACKED_ACL_PEERS];
++
+ static bool corsa_address_is_zero(const bd_addr_t address){
+     static const bd_addr_t zero_address = { 0, 0, 0, 0, 0, 0 };
+     return memcmp(address, zero_address, sizeof(bd_addr_t)) == 0;
+@@ -317,12 +325,60 @@ static void corsa_candidate_rejected(const bd_addr_t address, const char * reaso
+     corsa_emit_a2dp_state("disconnected", address, false, 0, reason);
+ }
+ 
++static void corsa_track_acl(const bd_addr_t address, hci_con_handle_t handle){
++    uint8_t index;
++    for (index = 0; index < CORSA_MAX_TRACKED_ACL_PEERS; index++){
++        if (corsa_acl_peers[index].active && memcmp(corsa_acl_peers[index].address, address, sizeof(bd_addr_t)) == 0){
++            corsa_acl_peers[index].handle = handle;
++            return;
++        }
++    }
++    for (index = 0; index < CORSA_MAX_TRACKED_ACL_PEERS; index++){
++        if (!corsa_acl_peers[index].active){
++            corsa_acl_peers[index].active = true;
++            memcpy(corsa_acl_peers[index].address, address, sizeof(bd_addr_t));
++            corsa_acl_peers[index].handle = handle;
++            return;
++        }
++    }
++}
++
++static hci_con_handle_t corsa_acl_handle_for_address(const bd_addr_t address){
++    uint8_t index;
++    for (index = 0; index < CORSA_MAX_TRACKED_ACL_PEERS; index++){
++        if (corsa_acl_peers[index].active && memcmp(corsa_acl_peers[index].address, address, sizeof(bd_addr_t)) == 0){
++            return corsa_acl_peers[index].handle;
++        }
++    }
++    return HCI_CON_HANDLE_INVALID;
++}
++
++static void corsa_forget_acl(hci_con_handle_t handle){
++    uint8_t index;
++    for (index = 0; index < CORSA_MAX_TRACKED_ACL_PEERS; index++){
++        if (corsa_acl_peers[index].active && corsa_acl_peers[index].handle == handle){
++            corsa_acl_peers[index].active = false;
++        }
++    }
++    if (corsa_session_acl_handle == handle) corsa_session_acl_handle = HCI_CON_HANDLE_INVALID;
++}
++
++static void corsa_disconnect_active_source_acl(void){
++    hci_con_handle_t handle = corsa_session_acl_handle;
++    if (handle == HCI_CON_HANDLE_INVALID) handle = corsa_acl_handle_for_address(corsa_session_address);
++    if (handle == HCI_CON_HANDLE_INVALID) return;
++    printf("A2DP  Sink      : Disconnecting prior source ACL 0x%04x\n", handle);
++    gap_disconnect(handle);
++    corsa_session_acl_handle = HCI_CON_HANDLE_INVALID;
++}
++
+ static void corsa_release_active_session(const char * reason){
+     if (!corsa_session_active) return;
+     // A stack callback with 00:00:00:00:00:00 is never allowed to clear a real source.
+     if (corsa_address_is_zero(corsa_session_address)) return;
+     corsa_emit_a2dp_state("disconnected", corsa_session_address, true, corsa_session_generation, reason);
+     corsa_session_active = false;
++    corsa_session_acl_handle = HCI_CON_HANDLE_INVALID;
+ }
+ 
+ // Reject a competing inbound ACL link before BTstack creates its shared A2DP/AVRCP
+@@ -811,6 +867,7 @@ static void hci_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *p
+         case HCI_EVENT_CONNECTION_COMPLETE:
+             if (hci_event_connection_complete_get_status(packet) != ERROR_CODE_SUCCESS) break;
+             hci_event_connection_complete_get_bd_addr(packet, address);
++            corsa_track_acl(address, hci_event_connection_complete_get_connection_handle(packet));
+             if (corsa_session_active && memcmp(address, corsa_session_address, sizeof(bd_addr_t)) != 0){
+                 if (!corsa_owner_configured || memcmp(corsa_session_address, corsa_owner_address, sizeof(bd_addr_t)) != 0){
+                     memcpy(corsa_pending_owner_address, address, sizeof(bd_addr_t));
+@@ -819,6 +876,7 @@ static void hci_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *p
+                     media_processing_pause();
+                     if (a2dp_sink_demo_avrcp_connection.avrcp_cid != 0) avrcp_disconnect(a2dp_sink_demo_avrcp_connection.avrcp_cid);
+                     if (a2dp_sink_demo_a2dp_connection.a2dp_cid != 0) a2dp_sink_disconnect(a2dp_sink_demo_a2dp_connection.a2dp_cid);
++                    corsa_disconnect_active_source_acl();
+                 } else {
+                     // Inbound contenders are refused by corsa_classic_connection_filter
+                     // before this event. Never issue a late ACL disconnect here: it can
+@@ -827,6 +885,9 @@ static void hci_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *p
+                 }
+             }
+             break;
++        case HCI_EVENT_DISCONNECTION_COMPLETE:
++            corsa_forget_acl(hci_event_disconnection_complete_get_connection_handle(packet));
++            break;
+         case HCI_EVENT_PIN_CODE_REQUEST:
+             // inform about legacy pairing with pin code - should only happen before Core v2.1
+             printf("Pin code request for Legacy Pairing received -> abort pairing'\n");
+@@ -1516,6 +1577,7 @@ static void a2dp_sink_packet_handler(uint8_t packet_type, uint16_t channel, uint
+                     break;
+                 }
+                 memcpy(corsa_session_address, incoming_address, sizeof(bd_addr_t));
++                corsa_session_acl_handle = corsa_acl_handle_for_address(incoming_address);
+                 corsa_session_active = true;
+                 corsa_pending_owner = false;
+                 corsa_session_generation++;
